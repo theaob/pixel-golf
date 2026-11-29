@@ -3,7 +3,7 @@ import '@fontsource/press-start-2p/400.css';
 import './style.css';
 import { COURSES } from './levels.js';
 import { parseLevel, heightAt, BALL_R, T, tileAt } from './course.js';
-import { createBall, shoot, stepBall, pushResting, DT } from './physics.js';
+import { createBall, shoot, stepBall, pushResting, aimRay, rollDistance, DT, MAX_SPEED } from './physics.js';
 import { PixelRenderer } from './renderer.js';
 import { CourseView, createBallMesh, setBallSkin, createClubMesh, setClubColors, PALETTE } from './world.js';
 import { Sfx } from './audio.js';
@@ -734,12 +734,11 @@ function aimPath() {
   const club = progress.club();
   const pts = [];
   if (!club.preview) {
-    const n = Math.min(AIM_DOTS, Math.ceil(aim.power * 16 * club.guide));
-    for (let i = 0; i < n; i++) {
-      const dist = 0.26 + i * DOT_STEP;
-      pts.push([b.x + aim.dir.x * dist, b.z + aim.dir.y * dist]);
-    }
-    return pts;
+    // Ideal bank-shot line: about as far as the ball rolls on flat grass
+    // (capped by the club), reflecting once off walls, bumpers and blocks.
+    const roll = rollDistance(aim.power * MAX_SPEED * club.power);
+    const len = Math.max(0.3, Math.min(roll, 5 * club.guide));
+    return aimRay(game.course, b.x, b.z, aim.dir.x, aim.dir.y, len, 1, game.time, 0.26, DOT_STEP);
   }
   const sim = createBall(b.x, b.z);
   shoot(sim, aim.dir.x, aim.dir.y, aim.power, club.power);
@@ -760,7 +759,7 @@ function aimPath() {
     sinceDot += d;
     if (sinceDot >= DOT_STEP) {
       sinceDot = 0;
-      pts.push([sim.x, sim.z]);
+      pts.push([sim.x, sim.z, bounces > 0]);
       if (pts.length >= AIM_DOTS) break;
     }
     if (travelled > maxLen) break;
@@ -800,11 +799,14 @@ function updateAimVisual(dt = 1 / 60) {
     const d = aimDots[i];
     d.visible = i < pts.length;
     if (!d.visible) continue;
-    const [x, z] = pts[i];
+    const [x, z, bounced] = pts[i];
     const t = tileAt(game.course, x, z);
     const y = t && t.type !== T.VOID ? heightAt(game.course, x, z) : by;
     d.position.set(x, y + 0.015, z);
-    d.material.color.set(i === pts.length - 1 ? 0xffffff : col);
+    // Dots after a bounce are paler so the rebound reads as a second leg.
+    if (i === pts.length - 1) d.material.color.set(0xffffff);
+    else if (bounced) d.material.color.copy(col).lerp(_white, 0.55);
+    else d.material.color.copy(col);
   }
 
   // The putter sits behind the ball while aiming, pulls back with power,
@@ -832,6 +834,7 @@ function updateAimVisual(dt = 1 / 60) {
 }
 
 const _pc = new THREE.Color();
+const _white = new THREE.Color(0xffffff);
 function powerColor(p) {
   // green -> yellow -> red
   if (p < 0.5) return _pc.setRGB(0.4 + p * 1.2, 1, 0.35, THREE.SRGBColorSpace);

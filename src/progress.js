@@ -30,14 +30,16 @@ export const SKINS = [
 export const CATALOG = { balls: SKINS, trails: TRAILS, flags: FLAGS, fx: CELEBRATIONS };
 
 // Clubs change how shots play. `power` scales max shot speed, `guide` the
-// aim line length, `preview` how many bounces the aim line simulates.
+// aim line length. Every club's line reflects once off walls (an ideal bank
+// shot); `preview` clubs instead simulate the real path (friction, slopes,
+// where it stops) through that many bounces.
 export const CLUBS = [
   { id: 'classic', name: 'CLASSIC', price: 0, power: 1, guide: 1, preview: 0, head: 0x9aa3b5, grip: 0x1a1426, perk: 'STANDARD' },
   { id: 'longshot', name: 'LONGSHOT', price: 120, power: 1, guide: 1.6, preview: 0, head: 0x5ec8ff, grip: 0x2a5fd6, perk: 'LONG AIM LINE' },
   { id: 'bruiser', name: 'BRUISER', price: 200, power: 1.2, guide: 1, preview: 0, head: 0xff6a3d, grip: 0x5b2a1a, perk: '+20% POWER' },
-  { id: 'scout', name: 'SCOUT', price: 300, power: 1, guide: 1.2, preview: 1, head: 0x7ef0c4, grip: 0x1f6b52, perk: 'SEES 1 BOUNCE' },
-  { id: 'pro', name: 'PRO', price: 550, power: 1.1, guide: 1.3, preview: 2, head: 0xc9a8ff, grip: 0x3b2a6b, perk: 'SEES 2 BOUNCES' },
-  { id: 'golden', name: 'GOLDEN', price: 1000, power: 1.15, guide: 1.5, preview: 3, coinBonus: 0.25, head: 0xffe066, grip: 0x8a5a12, perk: '3 BOUNCES +25% COINS' },
+  { id: 'scout', name: 'SCOUT', price: 300, power: 1, guide: 1.2, preview: 1, head: 0x7ef0c4, grip: 0x1f6b52, perk: 'REAL PATH 1 BOUNCE' },
+  { id: 'pro', name: 'PRO', price: 550, power: 1.1, guide: 1.3, preview: 2, head: 0xc9a8ff, grip: 0x3b2a6b, perk: 'REAL PATH 2 BOUNCES' },
+  { id: 'golden', name: 'GOLDEN', price: 1000, power: 1.15, guide: 1.5, preview: 3, coinBonus: 0.25, head: 0xffe066, grip: 0x8a5a12, perk: 'REAL PATH +25% COINS' },
 ];
 
 // Daily caps for rewarded ads that hand out coins directly.

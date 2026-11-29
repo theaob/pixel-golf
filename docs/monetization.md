@@ -16,10 +16,10 @@ the harder courses that unlock later.
 
 | Club | Price | Perk |
 | --- | --- | --- |
-| Classic | free | standard |
+| Classic | free | standard aim line, shows the bank angle off one wall |
 | Longshot | 120 | 60% longer aim line |
 | Bruiser | 200 | +20% power |
-| Scout | 300 | aim line previews the real path through 1 bounce |
+| Scout | 300 | aim line shows the real path (friction, slopes, where it stops) through 1 bounce |
 | Pro | 550 | previews 2 bounces, +10% power, longer line |
 | Golden | 1000 | previews 3 bounces, +15% power, +25% coins |
 

@@ -125,6 +125,82 @@ export function pushResting(ball, course, t) {
   return false;
 }
 
+// How far a shot rolls on flat grass before stopping (closed form for
+// constant friction plus linear drag, matching stepBall).
+export function rollDistance(speed) {
+  const mu = FRICTION[T.GRASS];
+  const k = DAMPING;
+  return Math.max(0, (speed - (mu / k) * Math.log(1 + (k * speed) / mu)) / k);
+}
+
+// ---------------------------------------------------------------------------
+// Aim line: an idealised ray that reflects off walls, bumpers and blocks like
+// a perfect bank shot (no friction or slopes). Returns dots [x, z, bounced]
+// spaced `step` apart, starting `first` from the ball.
+
+function rayHit(course, x, z, t) {
+  const reach = BALL_R + WALL_T / 2;
+  for (const w of course.walls) {
+    if (Math.abs(x - (w.ax + w.bx) / 2) > 1.2 || Math.abs(z - (w.az + w.bz) / 2) > 1.2) continue;
+    const ex = w.bx - w.ax, ez = w.bz - w.az;
+    const k = Math.max(0, Math.min(1, ((x - w.ax) * ex + (z - w.az) * ez) / (ex * ex + ez * ez)));
+    const dx = x - (w.ax + ex * k), dz = z - (w.az + ez * k);
+    const d = Math.hypot(dx, dz);
+    if (d < reach && d > 1e-6) return { nx: dx / d, nz: dz / d };
+  }
+  for (const b of course.bumpers) {
+    const dx = x - b.x, dz = z - b.z;
+    const d = Math.hypot(dx, dz);
+    if (d < b.r + BALL_R && d > 1e-6) return { nx: dx / d, nz: dz / d };
+  }
+  for (const b of course.blocks) {
+    const st = blockState(b, t);
+    if (!st.active) continue;
+    const ox = x - st.x, oz = z - st.z;
+    const px = Math.max(-b.half, Math.min(b.half, ox));
+    const pz = Math.max(-b.half, Math.min(b.half, oz));
+    const dx = ox - px, dz = oz - pz;
+    const d = Math.hypot(dx, dz);
+    if (d < BALL_R && d > 1e-6) return { nx: dx / d, nz: dz / d };
+  }
+  return null;
+}
+
+// After a bounce the line always runs at least `minAfter` further, so the
+// rebound angle stays readable even on soft shots.
+export function aimRay(course, x, z, dirX, dirZ, length, maxBounces = 1, t = 0, first = 0.26, step = 0.17, minAfter = 1.0) {
+  const pts = [];
+  const l = Math.hypot(dirX, dirZ) || 1;
+  let dx = dirX / l, dz = dirZ / l;
+  let px = x, pz = z;
+  let travelled = 0, nextDot = first, bounces = 0;
+  const ds = 0.02;
+  while (travelled < length) {
+    const nx = px + dx * ds, nz = pz + dz * ds;
+    const hit = rayHit(course, nx, nz, t);
+    if (hit && dx * hit.nx + dz * hit.nz < 0) {
+      if (bounces >= maxBounces) break;
+      bounces++;
+      // Walls soak up energy, so the rebound runs shorter (but stays visible).
+      length = travelled + Math.max(minAfter, (length - travelled) * 0.5);
+      const dot = dx * hit.nx + dz * hit.nz;
+      dx -= 2 * dot * hit.nx;
+      dz -= 2 * dot * hit.nz;
+      continue;
+    }
+    const tile = tileAt(course, nx, nz);
+    if (!isPlayable(tile) || tile.type === T.WATER) break; // the ball wouldn't get further
+    px = nx;
+    pz = nz;
+    travelled += ds;
+    if (travelled >= nextDot) {
+      pts.push([px, pz, bounces > 0]);
+      nextDot += step;
+    }
+  }
+  return pts;
+}
+
 export function createBall(x, z) {
   return { x, z, vx: 0, vz: 0, moving: false, time: 0, lastSafe: { x, z } };
 }
