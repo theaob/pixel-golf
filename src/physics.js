@@ -10,6 +10,7 @@ import {
   isPlayable,
   gradientOf,
   spinnerAngle,
+  blockState,
 } from './course.js';
 
 export const DT = 1 / 240;
@@ -24,6 +25,105 @@ const SPINNER_E = 0.8;
 const STOP_SPEED = 0.07;
 const SINK_SPEED = 3.2; // faster than this and the ball lips out
 const MAX_ROLL_TIME = 25;
+
+const BLOCK_E = 0.7;
+
+// Circle vs axis-aligned square at `st` (from blockState). Ghost gates only
+// push from the outside: a gate never rises "into" a ball already there.
+function collideBox(ball, st, half, e, events, ghost) {
+  const dx = ball.x - st.x;
+  const dz = ball.z - st.z;
+  const px = Math.max(-half, Math.min(half, dx));
+  const pz = Math.max(-half, Math.min(half, dz));
+  let nx = dx - px;
+  let nz = dz - pz;
+  const d = Math.hypot(nx, nz);
+  if (d >= BALL_R) return false;
+  if (d < 1e-6) {
+    if (ghost) return false;
+    // Centre inside (a slider ran into it): leave by the shallowest side.
+    if (half - Math.abs(dx) < half - Math.abs(dz)) {
+      nx = Math.sign(dx) || 1;
+      nz = 0;
+      ball.x = st.x + nx * (half + BALL_R);
+    } else {
+      nx = 0;
+      nz = Math.sign(dz) || 1;
+      ball.z = st.z + nz * (half + BALL_R);
+    }
+  } else {
+    nx /= d;
+    nz /= d;
+    ball.x = st.x + px + nx * BALL_R;
+    ball.z = st.z + pz + nz * BALL_R;
+  }
+  const vn = (ball.vx - st.vx) * nx + (ball.vz - st.vz) * nz;
+  if (vn < 0) {
+    ball.vx -= (1 + e) * vn * nx;
+    ball.vz -= (1 + e) * vn * nz;
+    events.push({ type: 'block', speed: -vn });
+  }
+  return true;
+}
+
+// True if a ball centred at (x, z) sits on the course without overlapping a wall.
+function clearOfWalls(course, x, z) {
+  if (!isPlayable(tileAt(course, x, z))) return false;
+  const minD = BALL_R + WALL_T / 2 - 1e-3;
+  for (const w of course.walls) {
+    const ex = w.bx - w.ax, ez = w.bz - w.az;
+    const k = Math.max(0, Math.min(1, ((x - w.ax) * ex + (z - w.az) * ez) / (ex * ex + ez * ez)));
+    if (Math.hypot(x - (w.ax + ex * k), z - (w.az + ez * k)) < minD) return false;
+  }
+  return true;
+}
+
+function overlapsBox(ball, st, half) {
+  const px = Math.max(-half, Math.min(half, ball.x - st.x));
+  const pz = Math.max(-half, Math.min(half, ball.z - st.z));
+  return Math.hypot(ball.x - st.x - px, ball.z - st.z - pz) < BALL_R - 0.005;
+}
+
+// Where a slider leaves a ball it overlaps: shoved ahead if there's room,
+// otherwise the piston passes over it and the ball ends up behind.
+function sliderEscape(course, ball, b, st) {
+  const along = b.axis === 'x' ? 'x' : 'z';
+  const v = along === 'x' ? st.vx : st.vz;
+  const dir = Math.sign(v) || Math.sign(ball[along] - st[along]) || 1;
+  const gap = b.half + BALL_R + 0.02;
+  const ahead = { x: ball.x, z: ball.z };
+  ahead[along] = st[along] + dir * gap;
+  if (clearOfWalls(course, ahead.x, ahead.z)) return { ...ahead, pushed: true, v };
+  const behind = { x: ball.x, z: ball.z };
+  behind[along] = st[along] - dir * gap;
+  return { ...behind, pushed: false, v: 0 };
+}
+
+// A slider can hit a ball that is sitting still. Returns true (and sets the
+// ball rolling) when it shoves the ball; no stroke is counted.
+export function pushResting(ball, course, t) {
+  for (const b of course.blocks) {
+    if (b.kind !== 'slider') continue;
+    const st = blockState(b, t);
+    if (!overlapsBox(ball, st, b.half)) continue;
+    const esc = sliderEscape(course, ball, b, st);
+    ball.x = esc.x;
+    ball.z = esc.z;
+    if (!esc.pushed) return false;
+    const along = b.axis === 'x' ? 'vx' : 'vz';
+    const across = b.axis === 'x' ? 'vz' : 'vx';
+    const side = b.axis === 'x' ? course.hole.z - ball.z : course.hole.x - ball.x;
+    ball.vx = 0;
+    ball.vz = 0;
+    ball[along] = esc.v * 1.3;
+    // Nudge it out of the piston's lane (toward the cup) so it can't ping-pong.
+    ball[across] = (Math.sign(side) || 1) * 1.2;
+    ball.moving = true;
+    ball.time = 0;
+    return true;
+  }
+  return false;
+}
 
 export function createBall(x, z) {
   return { x, z, vx: 0, vz: 0, moving: false, time: 0, lastSafe: { x, z } };
@@ -140,7 +240,23 @@ export function stepBall(ball, course, t, events) {
   for (const w of course.walls) {
     if (Math.abs(ball.x - (w.ax + w.bx) / 2) > 1.5 || Math.abs(ball.z - (w.az + w.bz) / 2) > 1.5)
       continue;
-    collideSegment(ball, w.ax, w.az, w.bx, w.bz, WALL_T / 2, WALL_E, events, 'wall');
+    collideSegment(ball, w.ax, w.az, w.bx, w.bz, WALL_T / 2, course.wallE ?? WALL_E, events, 'wall');
+  }
+
+  // Square blocks: solid pillars, ghost gates (only while up) and sliders.
+  for (const b of course.blocks) {
+    if (Math.abs(ball.x - b.x) > 6 && Math.abs(ball.z - b.z) > 6) continue;
+    const st = blockState(b, t);
+    if (!st.active) continue;
+    collideBox(ball, st, b.half, BLOCK_E, events, b.kind === 'ghost');
+    // Never crush the ball through a wall: let the piston pass over it.
+    if (b.kind === 'slider' && !clearOfWalls(course, ball.x, ball.z)) {
+      const esc = sliderEscape(course, ball, b, st);
+      if (!esc.pushed) {
+        ball.x = esc.x;
+        ball.z = esc.z;
+      }
+    }
   }
 
   // Bumpers.
@@ -218,10 +334,10 @@ export function stepBall(ball, course, t, events) {
   // Hazards.
   const now = tileAt(course, ball.x, ball.z);
   if (!isPlayable(now)) {
-    // Tunnelled out somehow: treat like water (safe reset).
+    // Rolled off an unrailed bridge (or tunnelled out): out of bounds.
     ball.moving = false;
     ball.vx = ball.vz = 0;
-    events.push({ type: 'water', x: ball.x, z: ball.z });
+    events.push({ type: 'water', oob: true, x: ball.x, z: ball.z });
     return;
   }
   if (now.type === T.WATER) {

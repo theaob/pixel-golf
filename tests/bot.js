@@ -7,6 +7,7 @@ function distanceField(course) {
   const key = (c, r) => r * course.w + c;
   const blocked = new Set();
   for (const w of course.walls) blocked.add(w.ax === w.bx ? `v${w.ax},${w.az}` : `h${w.ax},${w.az}`);
+  const solid = new Set(course.blocks.filter((b) => b.kind === 'solid').map((b) => key(Math.floor(b.x), Math.floor(b.z))));
   const dist = new Map();
   const hc = Math.floor(course.hole.x), hr = Math.floor(course.hole.z);
   const q = [[hc, hr]];
@@ -31,6 +32,7 @@ function distanceField(course) {
     for (const [nc, nr, wk] of nbs) {
       const t = tileAt(course, nc + 0.5, nr + 0.5);
       if (!t || t.type === T.VOID || t.type === T.WATER || blocked.has(wk)) continue;
+      if (solid.has(key(nc, nr))) continue;
       if (dist.has(key(nc, nr))) continue;
       dist.set(key(nc, nr), d + 1);
       q.push([nc, nr]);

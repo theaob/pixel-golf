@@ -12,6 +12,9 @@
 //   '→' '←' '↑' '↓'  boost pad; pushes the ball along the arrow
 //   '@'  portal entrance        '&'  portal exit (one pair per hole)
 //   Water ('~') is drawn as lava on the volcano course; it plays the same.
+//   '#'  solid block            'G'  ghost gate (rises and sinks on a timer)
+//   '='  piston sliding along its row    '|'  piston sliding along its column
+//   ':'  bridge: no rails over the void, roll off = out of bounds (+1)
 //
 // `heights` (optional) gives each tile's elevation level as a digit. For a slope
 // tile the digit is the level of its LOW side; its high side is one level up.
@@ -826,6 +829,384 @@ const NEON_SPACE = [
   },
 ];
 
+// Candy Land walls are extra bouncy (set per level via `wallE`).
+const candy = (holes) => holes.map((h) => ({ ...h, wallE: 0.97 }));
+
+const CANDY_LAND = candy([
+  {
+    name: 'Sugar Rush',
+    par: 2,
+    map: [
+      '       ',
+      ' ..O.. ',
+      ' ..#.. ',
+      ' ..... ',
+      ' ..... ',
+      ' ..S.. ',
+      '       ',
+    ],
+  },
+  {
+    name: 'Ricochet',
+    par: 2,
+    map: [
+      '         ',
+      ' .....O. ',
+      ' ....... ',
+      ' ..      ',
+      ' ..      ',
+      ' ..      ',
+      ' .S      ',
+      '         ',
+    ],
+  },
+  {
+    name: 'Gumdrop Garden',
+    par: 3,
+    map: [
+      '         ',
+      ' ...O... ',
+      ' .o...o. ',
+      ' ..#.#.. ',
+      ' .o...o. ',
+      ' ....... ',
+      ' ...S... ',
+      '         ',
+    ],
+  },
+  {
+    name: 'Taffy Twist',
+    par: 3,
+    map: [
+      '          ',
+      ' O....... ',
+      ' ........ ',
+      '      ... ',
+      ' ........ ',
+      ' ........ ',
+      ' ...      ',
+      ' .S.      ',
+      '          ',
+    ],
+  },
+  {
+    name: 'Jelly Bean',
+    par: 3,
+    map: [
+      '          ',
+      ' O.#..... ',
+      ' ..#..o.. ',
+      ' ..#..... ',
+      ' ........ ',
+      ' .o....o. ',
+      ' ........ ',
+      ' ......S. ',
+      '          ',
+    ],
+  },
+  {
+    name: 'Candy Castle',
+    par: 3,
+    map: [
+      '           ',
+      ' ....O.... ',
+      ' .#.....#. ',
+      ' ...#.#... ',
+      ' .o.....o. ',
+      ' ....#.... ',
+      ' ......... ',
+      ' .#.....#. ',
+      ' ....S.... ',
+      '           ',
+    ],
+  },
+]);
+
+const SKY_ISLANDS = [
+  {
+    name: 'Cloud Hop',
+    par: 2,
+    map: [
+      '       ',
+      ' ..O.. ',
+      ' ..... ',
+      '   :   ',
+      '   :   ',
+      ' ..... ',
+      ' ..S.. ',
+      '       ',
+    ],
+  },
+  {
+    name: 'Twin Bridges',
+    par: 3,
+    map: [
+      '         ',
+      ' ...O... ',
+      ' ....... ',
+      ' ::: ::: ',
+      ' ::: ::: ',
+      ' ....... ',
+      ' ...S... ',
+      '         ',
+    ],
+  },
+  {
+    name: 'Rainbow Road',
+    par: 2,
+    map: [
+      '          ',
+      ' ...O...  ',
+      ' .......  ',
+      '   ::     ',
+      '   ::::   ',
+      '     ::   ',
+      '  ......  ',
+      '  ...S..  ',
+      '          ',
+    ],
+  },
+  {
+    name: 'Sky Pinball',
+    par: 2,
+    map: [
+      '         ',
+      ' ...O... ',
+      ' ....... ',
+      '  :::::  ',
+      '  :o:o:  ',
+      '  :::::  ',
+      ' ....... ',
+      ' ...S... ',
+      '         ',
+    ],
+  },
+  {
+    name: 'Long Way Round',
+    par: 4,
+    map: [
+      '          ',
+      ' .O.      ',
+      ' ...      ',
+      '  :       ',
+      '  ::::::  ',
+      '       :  ',
+      '      ... ',
+      '      .S. ',
+      '          ',
+    ],
+  },
+  {
+    name: 'Stratosphere',
+    par: 4,
+    map: [
+      '            ',
+      ' ...O..     ',
+      ' ......     ',
+      ' ......     ',
+      '  ::        ',
+      '  ::::::::  ',
+      '        ::  ',
+      '      ..... ',
+      '      ..+.. ',
+      '      ..... ',
+      '      ..S.. ',
+      '            ',
+    ],
+  },
+];
+
+const HAUNTED_MANOR = [
+  {
+    name: 'Graveyard Gate',
+    par: 2,
+    map: [
+      '       ',
+      ' ..O.. ',
+      ' ..... ',
+      ' GGGGG ',
+      ' ..... ',
+      ' ..S.. ',
+      '       ',
+    ],
+  },
+  {
+    name: 'Pumpkin Patch',
+    par: 3,
+    map: [
+      '         ',
+      ' ...O... ',
+      ' .#.o.#. ',
+      ' ....... ',
+      ' .o.#.o. ',
+      ' ....... ',
+      ' ...S... ',
+      '         ',
+    ],
+  },
+  {
+    name: 'Crypt',
+    par: 5,
+    map: [
+      '           ',
+      ' ....O.... ',
+      ' ######G## ',
+      ' ......... ',
+      ' ##G###### ',
+      ' ......... ',
+      ' ....S.... ',
+      '           ',
+    ],
+  },
+  {
+    name: 'Haunted Hall',
+    par: 2,
+    map: [
+      '       ',
+      ' ..O.. ',
+      ' ..... ',
+      ' GGGGG ',
+      ' ..... ',
+      ' GGGGG ',
+      ' ..... ',
+      ' ..S.. ',
+      '       ',
+    ],
+  },
+  {
+    name: 'Spooky Slope',
+    par: 3,
+    map: [
+      '       ',
+      ' ..O.. ',
+      ' GGGGG ',
+      ' vvvvv ',
+      ' ..... ',
+      ' ..S.. ',
+      '       ',
+    ],
+    heights: [
+      '       ',
+      ' 11111 ',
+      ' 11111 ',
+      '       ',
+      '       ',
+      '       ',
+      '       ',
+    ],
+  },
+  {
+    name: 'Manor Finale',
+    par: 4,
+    map: [
+      '           ',
+      ' ......O.. ',
+      ' ......... ',
+      ' ###G##### ',
+      ' ......... ',
+      ' ...+..... ',
+      ' ......... ',
+      ' #####G### ',
+      ' ......... ',
+      ' ..S...... ',
+      '           ',
+    ],
+  },
+];
+
+const CLOCKWORK = [
+  {
+    name: 'Assembly Line',
+    par: 2,
+    map: [
+      '       ',
+      ' ..O.. ',
+      ' ..... ',
+      ' ..=.. ',
+      ' ..... ',
+      ' ..S.. ',
+      '       ',
+    ],
+  },
+  {
+    name: 'Piston Alley',
+    par: 3,
+    map: [
+      '           ',
+      ' ......... ',
+      ' ...|.|.O. ',
+      ' ......... ',
+      ' ...       ',
+      ' ...       ',
+      ' .S.       ',
+      '           ',
+    ],
+  },
+  {
+    name: 'Gearbox',
+    par: 3,
+    map: [
+      '         ',
+      ' ...O... ',
+      ' ~~...~~ ',
+      ' ..=.... ',
+      ' ....... ',
+      ' ~~.+.~~ ',
+      ' ....... ',
+      ' ...S... ',
+      '         ',
+    ],
+  },
+  {
+    name: 'Conveyor',
+    par: 2,
+    map: [
+      '         ',
+      ' ...O... ',
+      ' ....... ',
+      ' ~=....~ ',
+      ' ←←←←←←← ',
+      ' ~....=~ ',
+      ' ....... ',
+      ' ...S... ',
+      '         ',
+    ],
+  },
+  {
+    name: 'Crusher',
+    par: 3,
+    map: [
+      '     ',
+      ' .O. ',
+      ' .=. ',
+      ' ... ',
+      ' .=. ',
+      ' ... ',
+      ' .=. ',
+      ' ... ',
+      ' .S. ',
+      '     ',
+    ],
+  },
+  {
+    name: 'Grand Machine',
+    par: 4,
+    map: [
+      '           ',
+      ' ......O.. ',
+      ' ~~~~~~... ',
+      ' ......=.. ',
+      ' ...~~~~~~ ',
+      ' ..|...... ',
+      ' ......... ',
+      ' ~~~~~~... ',
+      ' ......... ',
+      ' S........ ',
+      '           ',
+    ],
+  },
+];
+
 // `difficulty` 1-4, `unlock` = total stars needed, `theme` see src/themes.js.
 export const COURSES = [
   {
@@ -837,6 +1218,10 @@ export const COURSES = [
     difficulty: 2, theme: 'meadow', unlock: 0, concept: 'RAMPS, ISLANDS AND PINBALL',
   },
   {
+    id: 'candy', name: 'Candy Land', firstHole: 1, holes: CANDY_LAND,
+    difficulty: 1, theme: 'candy', unlock: 6, concept: 'BOUNCY WALLS: BANK IT!',
+  },
+  {
     id: 'frost', name: 'Frost Peak', firstHole: 1, holes: FROST_PEAK,
     difficulty: 2, theme: 'frost', unlock: 12, concept: 'ICE IS SLIPPERY',
   },
@@ -845,11 +1230,23 @@ export const COURSES = [
     difficulty: 2, theme: 'desert', unlock: 24, concept: 'BOOST PADS LAUNCH YOU',
   },
   {
+    id: 'sky', name: 'Sky Islands', firstHole: 1, holes: SKY_ISLANDS,
+    difficulty: 2, theme: 'sky', unlock: 32, concept: 'NO RAILS ON THE BRIDGES',
+  },
+  {
     id: 'volcano', name: 'Volcano Isle', firstHole: 1, holes: VOLCANO_ISLE,
     difficulty: 3, theme: 'volcano', unlock: 40, concept: 'DO NOT TOUCH THE LAVA',
   },
   {
+    id: 'haunted', name: 'Haunted Manor', firstHole: 1, holes: HAUNTED_MANOR,
+    difficulty: 3, theme: 'haunted', unlock: 48, concept: 'GHOST GATES RISE AND FALL',
+  },
+  {
     id: 'space', name: 'Neon Space', firstHole: 1, holes: NEON_SPACE,
     difficulty: 4, theme: 'space', unlock: 56, concept: 'PORTALS BEND SPACE',
+  },
+  {
+    id: 'clockwork', name: 'Clockwork Works', firstHole: 1, holes: CLOCKWORK,
+    difficulty: 4, theme: 'clockwork', unlock: 72, concept: 'MIND THE PISTONS',
   },
 ];

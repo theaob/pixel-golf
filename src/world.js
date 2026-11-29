@@ -13,6 +13,7 @@ import {
   isPlayable,
   spinnerAngle,
   PORTAL_R,
+  blockState,
 } from './course.js';
 import { THEMES } from './themes.js';
 
@@ -31,6 +32,15 @@ export const PALETTE = {
   iceStreak: 0xffffff,
   boost: 0x3b2f5c,
   boostArrow: 0xffd166,
+  plankA: 0xc98a52,
+  plankB: 0xb57843,
+  plankGap: 0x5a3a22,
+  block: 0x8a8fa3,
+  blockTop: 0xc2c7d6,
+  ghost: 0xb9a8ff,
+  ghostTop: 0xe9e0ff,
+  slider: 0xffd166,
+  sliderTop: 0x1a1426,
   portalIn: 0xff4fd8,
   portalOut: 0x2affd5,
   sand: 0xf0d58c,
@@ -161,6 +171,9 @@ export class CourseView {
     this.course = course;
     this.theme = theme;
     this.P = { ...PALETTE, ...theme.palette };
+    // Floating themes put the "ground" far below so islands hang in the sky.
+    this.groundY = theme.floating ? BASE_Y - 5 : BASE_Y;
+    this.blockMeshes = [];
     this.group = new THREE.Group();
     this.spinnerMeshes = [];
     this.bumperMeshes = [];
@@ -172,6 +185,7 @@ export class CourseView {
     this.buildCup();
     this.buildObstacles();
     this.buildSpecials();
+    this.buildBlocks();
     this.buildScenery();
   }
 
@@ -217,6 +231,13 @@ export class CourseView {
               const col = rand() < 0.5 ? this.P.sand : this.P.sandDark;
               g.quad(P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1), col, UP);
             }
+        } else if (tile.bridge) {
+          // Wooden planks with dark gaps.
+          for (let k = 0; k < 4; k++) {
+            const z0 = k / 4, z1 = (k + 1) / 4 - 0.03;
+            g.quad(P(0, z0), P(1, z0), P(1, z1), P(0, z1), k % 2 ? this.P.plankA : this.P.plankB, UP);
+            g.quad(P(0, z1), P(1, z1), P(1, (k + 1) / 4), P(0, (k + 1) / 4), this.P.plankGap, UP);
+          }
         } else {
           g.quad(P(0, 0), P(1, 0), P(1, 1), P(0, 1), color, UP);
         }
@@ -245,15 +266,22 @@ export class CourseView {
         const nbt = this.tile(c + s.dc, r + s.dr);
         const ta = y(...s.a);
         const tb = y(...s.b);
-        const ba = isPlayable(nbt) ? this.visualTop(nbt, ...s.na) : BASE_Y;
-        const bb = isPlayable(nbt) ? this.visualTop(nbt, ...s.nb) : BASE_Y;
+        // Bridges are thin planks hanging over the void.
+        const under = tile.bridge && !isPlayable(nbt);
+        const ba = isPlayable(nbt) ? this.visualTop(nbt, ...s.na) : under ? ta - 0.12 : BASE_Y;
+        const bb = isPlayable(nbt) ? this.visualTop(nbt, ...s.nb) : under ? tb - 0.12 : BASE_Y;
         if (ta <= ba + 1e-4 && tb <= bb + 1e-4) continue;
         const A = [c + s.a[0], ta, r + s.a[1]];
         const B = [c + s.b[0], tb, r + s.b[1]];
         const Bb = [c + s.b[0], Math.min(bb, tb), r + s.b[1]];
         const Ab = [c + s.a[0], Math.min(ba, ta), r + s.a[1]];
-        const col = tile.type === T.WATER ? this.P.waterDeep : this.P.dirt;
+        const col = tile.type === T.WATER ? this.P.waterDeep : under ? this.P.plankGap : this.P.dirt;
         g.quad(A, B, Bb, Ab, col, s.out);
+      }
+      // Undersides: visible on bridges and on floating islands.
+      if (tile.bridge || this.theme.floating) {
+        const by = tile.bridge ? y(0.5, 0.5) - 0.12 : BASE_Y;
+        g.quad([c, by, r], [c + 1, by, r], [c + 1, by, r + 1], [c, by, r + 1], tile.bridge ? this.P.plankGap : this.P.dirt, [0, -1, 0]);
       }
     }
 
@@ -261,10 +289,11 @@ export class CourseView {
     const pad = 40;
     const x0 = -pad, x1 = co.w + pad, z0 = -pad, z1 = co.h + pad;
     const step = 2;
+    const gy = this.groundY;
     for (let x = x0; x < x1; x += step)
       for (let z = z0; z < z1; z += step) {
         const col = ((x + z) / step) % 2 === 0 ? this.P.ground : this.P.groundB;
-        g.quad([x, BASE_Y, z], [x + step, BASE_Y, z], [x + step, BASE_Y, z + step], [x, BASE_Y, z + step], col, UP);
+        g.quad([x, gy, z], [x + step, gy, z], [x + step, gy, z + step], [x, gy, z + step], col, UP);
       }
 
     const mesh = new THREE.Mesh(g.build(), vertexToon());
@@ -444,6 +473,48 @@ export class CourseView {
   }
 
   // Boost pad arrows and portals.
+  buildBlocks() {
+    for (const b of this.course.blocks) {
+      const t = this.tile(Math.floor(b.x), Math.floor(b.z));
+      const y = localHeight(t, 0.5, 0.5);
+      const g = new GeoBuilder();
+      const size = b.half * 2 - 0.02;
+      const h = b.kind === 'slider' ? 0.3 : b.kind === 'ghost' ? 0.5 : 0.42;
+      const [side, top] =
+        b.kind === 'ghost' ? [this.P.ghost, this.P.ghostTop] : b.kind === 'slider' ? [this.P.slider, this.P.sliderTop] : [this.P.block, this.P.blockTop];
+      const box = new THREE.BoxGeometry(size, h, size);
+      box.translate(0, h / 2, 0);
+      // Colour the top face differently from the sides.
+      const tmp = new GeoBuilder();
+      tmp.addGeometry(box, new THREE.Matrix4(), side);
+      const pos = tmp.pos;
+      for (let i = 0; i < pos.length; i += 9) {
+        if (pos[i + 1] > h - 1e-4 && pos[i + 4] > h - 1e-4 && pos[i + 7] > h - 1e-4) {
+          const c = new THREE.Color(top);
+          for (let k = 0; k < 3; k++) tmp.col.splice(i + k * 3, 3, c.r, c.g, c.b);
+        }
+      }
+      if (b.kind === 'slider') {
+        // Hazard stripes along the top.
+        for (let k = 0; k < 3; k++) {
+          const x0 = -size / 2 + (k + 0.25) * (size / 3);
+          tmp.quad([x0, h + 0.004, -size / 2], [x0 + size / 6, h + 0.004, -size / 2], [x0 + size / 6, h + 0.004, size / 2], [x0, h + 0.004, size / 2], this.P.slider, UP);
+        }
+      }
+      box.dispose();
+      const mat =
+        b.kind === 'ghost'
+          ? new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: getGradientMap(), emissive: this.P.ghost, emissiveIntensity: 0.25 })
+          : vertexToon();
+      const mesh = new THREE.Mesh(tmp.build(), mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.position.set(b.x, y, b.z);
+      this.group.add(mesh);
+      this.blockMeshes.push({ b, mesh, y, h });
+    }
+  }
+
   buildSpecials() {
     const co = this.course;
     const g = new GeoBuilder();
@@ -510,6 +581,7 @@ export class CourseView {
       return false;
     };
     const P = this.P;
+    const GY = this.groundY;
     const geos = {
       trunk: new THREE.CylinderGeometry(0.07, 0.09, 0.4, 5),
       leaf: new THREE.ConeGeometry(0.42, 0.75, 6),
@@ -521,6 +593,18 @@ export class CourseView {
       arm: new THREE.CylinderGeometry(0.07, 0.07, 0.3, 6),
       branch: new THREE.CylinderGeometry(0.03, 0.045, 0.45, 4),
       crystal: new THREE.OctahedronGeometry(0.18, 0),
+      stick: new THREE.CylinderGeometry(0.025, 0.025, 0.8, 4),
+      candy: new THREE.CylinderGeometry(0.24, 0.24, 0.08, 10),
+      candyIn: new THREE.CylinderGeometry(0.12, 0.12, 0.02, 8),
+      gumdrop: new THREE.ConeGeometry(0.2, 0.32, 7),
+      puff: new THREE.DodecahedronGeometry(0.4, 0),
+      stone: new THREE.BoxGeometry(0.32, 0.5, 0.1),
+      stoneTop: new THREE.CylinderGeometry(0.16, 0.16, 0.1, 8, 1, false, 0, Math.PI),
+      pumpkin: new THREE.DodecahedronGeometry(0.16, 0),
+      stem: new THREE.CylinderGeometry(0.02, 0.03, 0.1, 4),
+      gear: new THREE.CylinderGeometry(0.38, 0.38, 0.08, 10),
+      tooth: new THREE.BoxGeometry(0.12, 0.08, 0.1),
+      pipe: new THREE.CylinderGeometry(0.1, 0.1, 1.2, 8),
     };
     const g = new GeoBuilder();
     const m = new THREE.Matrix4();
@@ -536,7 +620,7 @@ export class CourseView {
       tree(x, z) {
         const s = 0.8 + rand() * 0.6;
         q.setFromEuler(e.set(0, rand() * Math.PI, 0));
-        m.compose(V(x, BASE_Y, z), q, V(s, s, s));
+        m.compose(V(x, GY, z), q, V(s, s, s));
         const leafCol = P.leaves[Math.floor(rand() * P.leaves.length)];
         g.addGeometry(geos.trunk, at(m, T4(0, 0.2, 0)), P.trunk);
         g.addGeometry(geos.leaf, at(m, T4(0, 0.65, 0)), leafCol);
@@ -548,26 +632,26 @@ export class CourseView {
       },
       rock(x, z) {
         q.setFromEuler(e.set(0, rand() * 6, 0));
-        m.compose(V(x, BASE_Y + 0.05, z), q, V(1 + rand(), 0.6 + rand() * 0.4, 1 + rand() * 0.5));
+        m.compose(V(x, GY + 0.05, z), q, V(1 + rand(), 0.6 + rand() * 0.4, 1 + rand() * 0.5));
         g.addGeometry(geos.rock, m, P.rock);
       },
       bigrock(x, z) {
         q.setFromEuler(e.set(rand() * 0.4, rand() * 6, 0));
         const s = 1.6 + rand() * 1.4;
-        m.compose(V(x, BASE_Y + 0.1, z), q, V(s, s * (0.8 + rand() * 0.8), s));
+        m.compose(V(x, GY + 0.1, z), q, V(s, s * (0.8 + rand() * 0.8), s));
         g.addGeometry(geos.rock, m, P.rock);
       },
       flowers(x, z) {
         const col = P.flowers[Math.floor(rand() * P.flowers.length)];
         for (let k = 0; k < 3; k++) {
-          m.makeTranslation(x + (rand() - 0.5) * 0.5, BASE_Y + 0.04, z + (rand() - 0.5) * 0.5);
+          m.makeTranslation(x + (rand() - 0.5) * 0.5, GY + 0.04, z + (rand() - 0.5) * 0.5);
           g.addGeometry(geos.flower, m, col);
         }
       },
       cactus(x, z) {
         const s = 0.8 + rand() * 0.5;
         q.setFromEuler(e.set(0, rand() * Math.PI, 0));
-        m.compose(V(x, BASE_Y, z), q, V(s, s, s));
+        m.compose(V(x, GY, z), q, V(s, s, s));
         const col = cactusGreen[Math.floor(rand() * 2)];
         g.addGeometry(geos.cactus, at(m, T4(0, 0.4, 0)), col);
         const arms = rand() < 0.7 ? 2 : 1;
@@ -581,18 +665,66 @@ export class CourseView {
       deadtree(x, z) {
         const s = 0.9 + rand() * 0.5;
         q.setFromEuler(e.set(0, rand() * Math.PI, 0));
-        m.compose(V(x, BASE_Y, z), q, V(s, s, s));
+        m.compose(V(x, GY, z), q, V(s, s, s));
         g.addGeometry(geos.trunk, at(m, T4(0, 0.2, 0)), P.trunk);
         g.addGeometry(geos.branch, at(m, T4(0, 0.55, 0)), P.trunk);
         for (const side of [-1, 1])
           g.addGeometry(geos.branch, at(m, T4(side * 0.1, 0.6, 0), new THREE.Matrix4().makeRotationZ(side * -0.8)), P.trunk);
+      },
+      lollipop(x, z) {
+        const s = 0.8 + rand() * 0.6;
+        const col = [0xff6fa8, 0x7ef0c4, 0xffd166, 0x9b8cff][Math.floor(rand() * 4)];
+        q.setFromEuler(e.set(0, rand() * Math.PI, 0));
+        m.compose(V(x, GY, z), q, V(s, s, s));
+        g.addGeometry(geos.stick, at(m, T4(0, 0.4, 0)), 0xffffff);
+        g.addGeometry(geos.candy, at(m, T4(0, 0.85, 0), new THREE.Matrix4().makeRotationX(Math.PI / 2)), col);
+        g.addGeometry(geos.candyIn, at(m, T4(0, 0.85, 0.045), new THREE.Matrix4().makeRotationX(Math.PI / 2)), 0xffffff);
+      },
+      gumdrop(x, z) {
+        const col = [0xff6fa8, 0x7ef0c4, 0xffd166, 0x5ec8ff][Math.floor(rand() * 4)];
+        const s = 0.8 + rand() * 0.8;
+        m.compose(V(x, GY, z), q.identity(), V(s, s, s));
+        g.addGeometry(geos.gumdrop, at(m, T4(0, 0.16, 0)), col);
+      },
+      cloud(x, z) {
+        const yy = BASE_Y - 1 - rand() * 3;
+        for (let k = 0; k < 3 + Math.floor(rand() * 3); k++) {
+          const s = 0.6 + rand() * 0.8;
+          m.compose(V(x + (rand() - 0.5) * 1.2, yy + rand() * 0.3, z + (rand() - 0.5) * 0.8), q.identity(), V(s * 1.4, s * 0.7, s));
+          g.addGeometry(geos.puff, m, rand() < 0.5 ? 0xffffff : 0xe8f4ff);
+        }
+      },
+      tombstone(x, z) {
+        q.setFromEuler(e.set((rand() - 0.5) * 0.3, rand() * 0.6 - 0.3, (rand() - 0.5) * 0.2));
+        m.compose(V(x, GY, z), q, V(1, 1, 1));
+        g.addGeometry(geos.stone, at(m, T4(0, 0.25, 0)), 0x7d7890);
+        g.addGeometry(geos.stoneTop, at(m, T4(0, 0.5, 0), new THREE.Matrix4().makeRotationX(Math.PI / 2)), 0x7d7890);
+      },
+      pumpkin(x, z) {
+        const s = 0.7 + rand() * 0.6;
+        m.compose(V(x, GY, z), q.setFromEuler(e.set(0, rand() * 6, 0)), V(s * 1.2, s, s * 1.2));
+        g.addGeometry(geos.pumpkin, at(m, T4(0, 0.15, 0)), 0xff8a2a);
+        g.addGeometry(geos.stem, at(m, T4(0, 0.32, 0)), 0x4f7a2a);
+      },
+      gear(x, z) {
+        const s = 0.8 + rand() * 0.8;
+        q.setFromEuler(e.set(rand() < 0.5 ? 0 : Math.PI / 2, rand() * 6, 0));
+        m.compose(V(x, GY + (q.x ? 0.35 * s : 0.04), z), q, V(s, s, s));
+        g.addGeometry(geos.gear, m, 0xb5763a);
+        for (let k = 0; k < 8; k++)
+          g.addGeometry(geos.tooth, at(m, new THREE.Matrix4().makeRotationY((k / 8) * Math.PI * 2), T4(0.38, 0, 0)), 0x9a5f2c);
+      },
+      pipe(x, z) {
+        q.setFromEuler(e.set(0, rand() < 0.5 ? 0 : Math.PI / 2, Math.PI / 2));
+        m.compose(V(x, GY + 0.12, z), q, V(1, 1 + rand() * 2, 1));
+        g.addGeometry(geos.pipe, m, rand() < 0.5 ? 0x6f7a86 : 0x8a5a3a);
       },
       crystal(x, z) {
         const col = crystalCols[Math.floor(rand() * crystalCols.length)];
         for (let k = 0; k < 1 + Math.floor(rand() * 3); k++) {
           const s = 0.8 + rand() * 1.4;
           q.setFromEuler(e.set((rand() - 0.5) * 0.6, rand() * 6, (rand() - 0.5) * 0.6));
-          m.compose(V(x + (rand() - 0.5) * 0.4, BASE_Y + 0.15 * s, z + (rand() - 0.5) * 0.4), q, V(s * 0.6, s * 1.6, s * 0.6));
+          m.compose(V(x + (rand() - 0.5) * 0.4, GY + 0.15 * s, z + (rand() - 0.5) * 0.4), q, V(s * 0.6, s * 1.6, s * 0.6));
           g.addGeometry(geos.crystal, m, col);
         }
       },
@@ -632,7 +764,21 @@ export class CourseView {
     for (const m of this.bumperMeshes) if (m.b.x === x && m.b.z === z) m.pulse = 1;
   }
 
-  update(t, dt) {
+  update(t, dt, ball) {
+    for (const { b, mesh, y, h } of this.blockMeshes) {
+      if (b.kind === 'solid') continue;
+      const st = blockState(b, t);
+      mesh.position.x = st.x;
+      mesh.position.z = st.z;
+      if (b.kind === 'ghost') {
+        // A gate waits for the ball to leave before rising.
+        const inside = ball && Math.abs(ball.x - b.x) < b.half && Math.abs(ball.z - b.z) < b.half;
+        const target = inside && !mesh.userData.up ? 0 : st.rise;
+        mesh.userData.up = target > 0.99;
+        mesh.position.y = y - (1 - target) * (h + 0.05);
+        mesh.visible = target > 0.02;
+      }
+    }
     for (const { grp, sp } of this.spinnerMeshes) grp.rotation.y = -spinnerAngle(sp, t);
     if (this.boostMat) this.boostMat.emissiveIntensity = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 8));
     for (const grp of this.portalMeshes) {

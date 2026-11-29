@@ -1,6 +1,6 @@
 # Pixel Golf
 
-An 18-hole mobile mini golf game (Front Nine and Back Nine) with a low-res pixel-art look and cel shading, built with Three.js and Vite.
+A 66-hole mobile mini golf game across 10 themed courses with a low-res pixel-art look and cel shading, built with Three.js and Vite.
 
 ## Play
 
@@ -19,10 +19,14 @@ npm test         # headless check: every hole parses and a bot can sink each one
 | --- | --- | --- | --- |
 | Front Nine | Easy | The basics | open |
 | Back Nine | Medium | Ramps, islands, pinball | open |
+| Candy Land | Easy | Bouncy walls (`wallE`): bank shots | 6 ★ |
 | Frost Peak | Medium | Ice (`i`) is nearly frictionless | 12 ★ |
 | Desert Canyon | Medium | Boost pads (`→←↑↓`) launch the ball | 24 ★ |
+| Sky Islands | Medium | Unrailed bridges (`:`): roll off = out of bounds | 32 ★ |
 | Volcano Isle | Hard | Water becomes lava; narrow paths | 40 ★ |
+| Haunted Manor | Hard | Ghost gates (`G`) rise and sink; solid blocks (`#`) | 48 ★ |
 | Neon Space | Expert | Portals (`@` in, `&` out) | 56 ★ |
+| Clockwork Works | Expert | Pistons (`=` row, `\|` column) slide across the fairway | 72 ★ |
 
 Each course has its own theme (`src/themes.js`): palette, lighting, scenery and sky. The Daily Hole rotates through the themes. Stars unlock later courses, which rewards replaying holes for 3 stars.
 

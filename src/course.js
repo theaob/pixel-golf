@@ -12,6 +12,9 @@ export const BUMPER_R = 0.2;
 export const SPINNER_LEN = 1.1; // half length
 export const SPINNER_T = 0.07; // half thickness
 export const PORTAL_R = 0.3; // trigger radius of a portal entrance
+export const SLIDER_HALF = 0.4; // half size of a sliding piston block
+export const GHOST_PERIOD = 3.6; // seconds per up/down cycle of a ghost gate
+export const SLIDER_PERIOD = 4.2;
 
 const SLOPE_DIRS = { '>': [1, 0], '<': [-1, 0], v: [0, 1], '^': [0, -1] };
 // Boost pads push the ball along the arrow.
@@ -34,6 +37,9 @@ export function parseLevel(level) {
     spinners: [],
     walls: [],
     portals: [], // { from: {x,z}, to: {x,z} }
+    // Square obstacles: { kind: 'solid'|'ghost'|'slider', x, z, half, ... }
+    blocks: [],
+    wallE: level.wallE, // optional per-level wall bounciness
   };
   let portalIn = null;
   let portalOut = null;
@@ -82,6 +88,25 @@ export function parseLevel(level) {
           tile.type = T.GRASS;
           course.bumpers.push({ x: cx, z: cz, r: BUMPER_R });
           break;
+        case '#':
+          tile.type = T.GRASS;
+          course.blocks.push({ kind: 'solid', x: cx, z: cz, half: 0.5 });
+          break;
+        case 'G':
+          // Ghost gates rise and sink; alternate rows are half a cycle apart.
+          tile.type = T.GRASS;
+          course.blocks.push({ kind: 'ghost', x: cx, z: cz, half: 0.5, phase: (r % 2) * (GHOST_PERIOD / 2) });
+          break;
+        case '=':
+        case '|':
+          tile.type = T.GRASS;
+          course.blocks.push({ kind: 'slider', axis: ch === '=' ? 'x' : 'z', x: cx, z: cz, half: SLIDER_HALF, c, r });
+          break;
+        case ':':
+          // Bridge: no rails where it meets the void, so the ball can fall off.
+          tile.type = T.GRASS;
+          tile.bridge = true;
+          break;
         case '+':
           tile.type = T.GRASS;
           course.spinners.push({
@@ -107,6 +132,7 @@ export function parseLevel(level) {
   if (!course.tee || !course.hole) throw new Error(`Level "${level.name}" needs S and O`);
   if (!!portalIn !== !!portalOut) throw new Error(`Level "${level.name}": portals need both @ and &`);
   if (portalIn) course.portals.push({ from: portalIn, to: portalOut });
+  setupSliders(course);
   buildWalls(course);
   return course;
 }
@@ -175,6 +201,7 @@ function buildWalls(course) {
       const nbInside =
         tile.c + dc >= 0 && tile.c + dc < course.w && tile.r + dr >= 0 && tile.r + dr < course.h;
       const other = nbInside && isPlayable(nb) ? nb : null;
+      if (!other && tile.bridge) continue; // open edge over the sky
       // Shared edges between two playable tiles are handled once (from N/W side).
       if (other && (side === 'S' || side === 'E')) continue;
       const a = edgeHeights(tile, side);
@@ -194,6 +221,49 @@ function buildWalls(course) {
       walls.push({ ax, az, bx, bz, tops, lows, outer: !other });
     }
   }
+}
+
+// A slider travels along its row (=) or column (|) over every connected flat
+// tile of the same height, staying clear of the ends.
+function setupSliders(course) {
+  let n = 0;
+  for (const b of course.blocks) {
+    if (b.kind !== 'slider') continue;
+    const [dc, dr] = b.axis === 'x' ? [1, 0] : [0, 1];
+    const at = (c, r) => (c >= 0 && r >= 0 && c < course.w && r < course.h ? course.tiles[r * course.w + c] : null);
+    const home = at(b.c, b.r);
+    const same = (t) => isPlayable(t) && t.type !== T.SLOPE && t.type !== T.WATER && t.lvl === home.lvl;
+    let lo = 0, hi = 0;
+    while (same(at(b.c - dc * (lo + 1), b.r - dr * (lo + 1)))) lo++;
+    while (same(at(b.c + dc * (hi + 1), b.r + dr * (hi + 1)))) hi++;
+    const from = (b.axis === 'x' ? b.c : b.r) - lo;
+    const to = (b.axis === 'x' ? b.c : b.r) + hi + 1;
+    b.center = (from + to) / 2;
+    b.amp = Math.max(0, (to - from) / 2 - b.half - 0.05);
+    b.phase = n++ * 1.3;
+  }
+}
+
+// Where a block is at time t, and whether it currently blocks the ball.
+// Shared by physics and rendering so they always agree.
+export function blockState(b, t) {
+  if (b.kind === 'ghost') {
+    const k = (((t + b.phase) % GHOST_PERIOD) + GHOST_PERIOD) % GHOST_PERIOD / GHOST_PERIOD;
+    // 0..0.5 up, 0.5..1 down; `rise` eases the visual between the two.
+    const up = k < 0.5;
+    const edge = Math.min(k, Math.abs(0.5 - k), 1 - k) * GHOST_PERIOD;
+    const rise = up ? Math.min(1, edge / 0.25) : 0;
+    return { x: b.x, z: b.z, vx: 0, vz: 0, active: up, rise };
+  }
+  if (b.kind === 'slider') {
+    const w = (Math.PI * 2) / SLIDER_PERIOD;
+    const off = b.amp * Math.sin(w * t + b.phase);
+    const vel = b.amp * w * Math.cos(w * t + b.phase);
+    return b.axis === 'x'
+      ? { x: b.center + off, z: b.z, vx: vel, vz: 0, active: true, rise: 1 }
+      : { x: b.x, z: b.center + off, vx: 0, vz: vel, active: true, rise: 1 };
+  }
+  return { x: b.x, z: b.z, vx: 0, vz: 0, active: true, rise: 1 };
 }
 
 export function spinnerAngle(sp, t) {

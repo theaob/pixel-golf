@@ -27,7 +27,7 @@ Earning rates: a hole pays 2–6 coins, plus 10 for each star earned for the
 first time and 15 for a hole-in-one. The daily hole pays 25–75 coins depending
 on streak length, plus bonuses for beating par (+10) or a hole-in-one (+25),
 and the daily gift pays 10–40. First-time star bonuses are the big source early
-on (up to 1,260 coins across all 126 stars), so the cheaper clubs come quickly
+on (up to 1,980 coins across all 198 stars), so the cheaper clubs come quickly
 and the Golden club is a longer goal. Every rewarded "double coins" view adds
 the same amount again, so players who choose ads progress noticeably faster.
 These numbers are starting points to tune with real data.

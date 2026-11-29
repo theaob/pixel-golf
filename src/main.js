@@ -3,7 +3,7 @@ import '@fontsource/press-start-2p/400.css';
 import './style.css';
 import { COURSES } from './levels.js';
 import { parseLevel, heightAt, BALL_R, T, tileAt } from './course.js';
-import { createBall, shoot, stepBall, DT } from './physics.js';
+import { createBall, shoot, stepBall, pushResting, DT } from './physics.js';
 import { PixelRenderer } from './renderer.js';
 import { CourseView, createBallMesh, setBallSkin, createClubMesh, setClubColors, PALETTE } from './world.js';
 import { Sfx } from './audio.js';
@@ -16,7 +16,7 @@ import { ICONS, stars as starIcons } from './icons.js';
 import { themeFor } from './themes.js';
 
 const DIFFICULTY = ['', 'EASY', 'MEDIUM', 'HARD', 'EXPERT'];
-const DAILY_THEMES = ['meadow', 'frost', 'desert', 'volcano', 'space'];
+const DAILY_THEMES = ['meadow', 'frost', 'desert', 'volcano', 'space', 'candy', 'sky', 'haunted', 'clockwork'];
 const totalStars = () => COURSES.reduce((a, c) => a + progress.courseStars(c.id, c.holes), 0);
 const isUnlocked = (c) => totalStars() >= (c.unlock || 0);
 
@@ -552,20 +552,26 @@ function handleEvents(events) {
         burst(e.x, heightAt(game.course, e.x, e.z) + 0.1, e.z, [game.view.P.portalIn, 0xffffff], 10, { speed: 1, up: 1.5, life: 0.5 });
         burst(e.tx, heightAt(game.course, e.tx, e.tz) + 0.1, e.tz, [game.view.P.portalOut, 0xffffff], 10, { speed: 1, up: 1.5, life: 0.5 });
         break;
+      case 'block':
+        sfx.wall(e.speed);
+        if (e.speed > 2) vibrate(8);
+        break;
       case 'water': {
-        progress.bump('splashes');
-        const lava = game.theme.lava;
-        if (lava) sfx.sizzle();
+        const oob = !!e.oob;
+        if (!oob) progress.bump('splashes');
+        const lava = game.theme.lava && !oob;
+        if (oob) sfx.tone(600, 0.5, { type: 'triangle', vol: 0.2, slide: -500 });
+        else if (lava) sfx.sizzle();
         else sfx.splash();
         vibrate(30);
         const y = heightAt(game.course, e.x, e.z) - 0.12;
-        const cols = lava ? [0xffd166, 0xff6a1f, 0x3a2a33] : [0xffffff, game.view.P.water, 0xbfe9ff];
+        const cols = oob ? [0xffffff, 0xe8f4ff] : lava ? [0xffd166, 0xff6a1f, 0x3a2a33] : [0xffffff, game.view.P.water, 0xbfe9ff];
         burst(e.x, y, e.z, cols, 24, { speed: 1.2, up: 3, life: 0.8 });
         ballMesh.visible = false;
         game.state = 'water';
         game.stateTimer = 1.1;
         game.strokes += 1;
-        showBanner(lava ? 'TOO HOT!' : 'SPLASH!', '+1 PENALTY', 1100);
+        showBanner(oob ? 'OUT OF BOUNDS!' : lava ? 'TOO HOT!' : 'SPLASH!', '+1 PENALTY', 1100);
         updateHud();
         break;
       }
@@ -1322,6 +1328,15 @@ function update(dt) {
       handleEvents(events);
     }
 
+    // Pistons can shove a ball that's sitting still (no stroke counted).
+    if (game.state === 'aim' && co.blocks.length && pushResting(b, co, game.time)) {
+      cancelAim();
+      game.state = 'roll';
+      game.acc = 0;
+      sfx.wall(3);
+      vibrate(15);
+    }
+
     if (game.state === 'water') {
       game.stateTimer -= dt;
       if (game.stateTimer <= 0) {
@@ -1334,7 +1349,7 @@ function update(dt) {
     }
   }
 
-  game.view.update(game.time, dt);
+  game.view.update(game.time, dt, game.state === 'title' ? null : game.ball);
   updateParticles(dt);
 
   // Ball visual.
