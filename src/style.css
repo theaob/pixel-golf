@@ -169,16 +169,25 @@ button {
     inset 0 calc(-2 * var(--px)) 0 0 #d8c7a0;
 }
 
-#btn-next {
+.end-buttons {
   position: absolute;
-  left: 50%;
-  width: auto;
-  min-width: 220px;
-  transform: translateX(-50%);
+  left: 16px;
+  right: 16px;
   bottom: calc(env(safe-area-inset-bottom) + 48px);
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: none;
 }
-#btn-next:active {
-  transform: translateX(-50%) translateY(2px);
+.end-buttons .btn {
+  width: auto;
+  margin: 0;
+}
+#btn-next {
+  min-width: 200px;
+}
+#btn-retry {
+  font-size: 12px;
 }
 
 #banner {
@@ -918,4 +927,94 @@ tr.total td {
 #toast small {
   font-size: 9px;
   color: var(--paper);
+}
+
+/* ---------- Hole list ---------- */
+.holes-meta {
+  text-align: center;
+  font-size: 8px;
+  line-height: 1.9;
+  margin: -6px 0 4px;
+}
+.holes-meta .px-icon {
+  width: 10px;
+  height: 10px;
+  margin: -3px 2px -1px 0;
+}
+#btn-round {
+  margin: 12px 0 18px;
+}
+#hole-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding: 3px;
+}
+.hole-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font);
+  color: var(--ink);
+  background: #f3e6c4;
+  padding: 8px 4px 7px;
+  box-shadow: 0 0 0 3px var(--ink);
+  min-width: 0;
+}
+.hole-card:active {
+  transform: translateY(2px);
+}
+.hole-card.focus {
+  background: #ffe8a3;
+}
+.hole-map {
+  height: 56px;
+  max-width: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  margin-bottom: 2px;
+}
+.hole-no {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  background: var(--ink);
+  color: var(--accent);
+  font-size: 8px;
+  padding: 3px 4px 2px;
+}
+.hole-name {
+  font-size: 7px;
+  line-height: 1.4;
+  text-align: center;
+  min-height: 2.8em;
+  display: flex;
+  align-items: center;
+}
+.hole-par {
+  font-size: 6px;
+  opacity: 0.75;
+}
+.hole-stars {
+  font-size: 6px;
+  min-height: 12px;
+}
+.hole-stars .px-icon {
+  width: 12px;
+  height: 12px;
+  margin: 0 1px;
+}
+.hole-stars .px-icon.lock {
+  width: 8px;
+  height: 9px;
+  margin: -2px 2px 0 0;
+}
+.hole-card.locked {
+  background: #d9cdb0;
+}
+.hole-card.locked .hole-map {
+  filter: grayscale(1) brightness(0.85);
+  opacity: 0.6;
 }

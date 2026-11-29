@@ -292,14 +292,21 @@ function startDaily() {
 }
 
 // `which` is an index into COURSES or a course object (the daily).
-function newGame(which = 0) {
+// `which` is an index into COURSES or a course object (the daily).
+// `single` plays just that hole (practice from the hole list).
+function newGame(which = 0, single = null) {
   course = typeof which === 'number' ? COURSES[which] : which;
   LEVELS = course.holes;
   game.scores = [];
+  game.single = single;
+  game.courseIndex = typeof which === 'number' ? which : null;
   hideScreens();
   $('hud').classList.remove('hidden');
-  startHole(0);
+  startHole(single ?? 0);
 }
+
+// A hole opens once the one before it has been finished (in any mode).
+const holeOpen = (c, i) => i === 0 || progress.bestFor(`${c.id}:${i - 1}`) != null;
 
 function resultName(strokes, par) {
   if (strokes === 1) return 'HOLE IN ONE!';
@@ -338,9 +345,12 @@ function holeFinished(pickedUp = false) {
     if (canDouble) $('btn-double').innerHTML = `${ICONS.play} WATCH AD: +${reward.coins} ${ICONS.coin}`;
     $('btn-next').textContent = course.daily
       ? 'RESULTS'
-      : game.holeIndex === LEVELS.length - 1
-        ? 'SCORECARD'
-        : 'NEXT HOLE';
+      : game.single != null
+        ? 'HOLE LIST'
+        : game.holeIndex === LEVELS.length - 1
+          ? 'SCORECARD'
+          : 'NEXT HOLE';
+    $('btn-retry').classList.toggle('hidden', game.single == null);
   }, pickedUp ? 100 : 700);
   setHint(false);
 }
@@ -349,7 +359,14 @@ async function nextHole() {
   sfx.click();
   $('btn-next').classList.add('hidden');
   $('btn-double').classList.add('hidden');
+  $('btn-retry').classList.add('hidden');
   hideBanner();
+  if (game.single != null) {
+    endTrial();
+    await ads.maybeInterstitial('hole');
+    showHoles(game.courseIndex, game.single);
+    return;
+  }
   if (game.holeIndex >= LEVELS.length - 1) {
     finishRound();
   } else {
@@ -899,6 +916,8 @@ function showTitle() {
   hideScreens();
   hideBanner();
   $('btn-next').classList.add('hidden');
+  $('btn-retry').classList.add('hidden');
+  $('btn-double').classList.add('hidden');
   $('hud').classList.add('hidden');
   $('screen-title').classList.remove('hidden');
   refreshTitle();
@@ -910,6 +929,13 @@ function showTitle() {
       refreshTitle();
     }, 600);
   }
+  showTitleScene();
+}
+
+// The first hole drifts slowly behind the menus.
+function showTitleScene() {
+  game.state = 'title';
+  game.single = null;
   course = COURSES[0];
   LEVELS = course.holes;
   loadHole(0);
@@ -989,7 +1015,99 @@ $('course-list').addEventListener('click', (e) => {
     return;
   }
   sfx.click();
-  newGame(Number(card.dataset.ci));
+  showHoles(Number(card.dataset.ci));
+});
+
+// ---------------------------------------------------------------------------
+// Hole list: every hole of a course with a mini-map, par, best and stars.
+
+const thumbs = new Map();
+function holeThumb(c, i) {
+  const key = `${c.id}:${i}`;
+  if (thumbs.has(key)) return thumbs.get(key);
+  const level = c.holes[i];
+  const pal = { ...PALETTE, ...themeFor(c.theme).palette };
+  const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
+  const colorOf = (ch, x, y) => {
+    const g = (x + y) % 2 ? pal.grassA : pal.grassB;
+    return {
+      '~': pal.water, i: pal.iceA, s: pal.sand, ':': pal.plankA, '#': pal.block, G: pal.ghost,
+      '=': pal.slider, '|': pal.slider, o: pal.bumper, '+': pal.spinner, '@': pal.portalIn, '&': pal.portalOut,
+      '>': pal.slopeA, '<': pal.slopeA, '^': pal.slopeA, v: pal.slopeA,
+      '→': pal.boost, '←': pal.boost, '↑': pal.boost, '↓': pal.boost,
+    }[ch] ?? g;
+  };
+  const rows = level.map;
+  const w = Math.max(...rows.map((r) => r.length));
+  const P = 4; // pixels per tile
+  const cv = document.createElement('canvas');
+  cv.width = w * P;
+  cv.height = rows.length * P;
+  const ctx = cv.getContext('2d');
+  rows.forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      if (ch === ' ') return;
+      ctx.fillStyle = hex(colorOf(ch, x, y));
+      ctx.fillRect(x * P, y * P, P, P);
+      if (ch === 'O' || ch === 'S') {
+        ctx.fillStyle = ch === 'O' ? '#1a1426' : '#ffffff';
+        ctx.fillRect(x * P + 1, y * P + 1, P - 2, P - 2);
+      }
+    }),
+  );
+  const url = cv.toDataURL();
+  thumbs.set(key, url);
+  return url;
+}
+
+function showHoles(ci, focus = null) {
+  const c = COURSES[ci];
+  game.courseIndex = ci;
+  game.state = 'title';
+  $('hud').classList.add('hidden');
+  $('holes-title').textContent = c.name.toUpperCase();
+  const par = c.holes.reduce((a, l) => a + l.par, 0);
+  const got = progress.courseStars(c.id, c.holes);
+  const best = progress.data.rounds[c.id];
+  $('holes-meta').innerHTML =
+    `${DIFFICULTY[c.difficulty]} · ${c.concept}<br>${ICONS.star}${got}/${c.holes.length * 3} · PAR ${par}${best ? ` · BEST ${best}` : ''}`;
+  $('hole-grid').innerHTML = c.holes.map((h, i) => {
+    const open = holeOpen(c, i);
+    const b = progress.bestFor(`${c.id}:${i}`);
+    const st = progress.starsForHole(`${c.id}:${i}`, h.par);
+    return `<button class="hole-card${open ? '' : ' locked'}${i === focus ? ' focus' : ''}" data-hole="${i}">
+      <img class="hole-map" src="${holeThumb(c, i)}" alt="">
+      <span class="hole-no">${c.firstHole + i}</span>
+      <span class="hole-name">${h.name.toUpperCase()}</span>
+      <span class="hole-par">PAR ${h.par}${b != null ? ` · BEST ${b}` : ''}</span>
+      <span class="hole-stars">${open ? starIcons(st) : `${ICONS.lock} FINISH #${c.firstHole + i - 1}`}</span>
+    </button>`;
+  }).join('');
+  hideScreens();
+  $('screen-holes').classList.remove('hidden');
+  // Show the course behind the list.
+  course = c;
+  LEVELS = c.holes;
+  loadHole(focus ?? 0);
+  const ov = overviewFor(game.course);
+  cam.wpp = ov.wpp;
+  cam.target.copy(ov.target);
+  $('hole-grid').querySelector('.focus')?.scrollIntoView({ block: 'nearest' });
+}
+
+$('hole-grid').addEventListener('click', (e) => {
+  const card = e.target.closest('.hole-card');
+  if (!card) return;
+  sfx.unlock();
+  const i = Number(card.dataset.hole);
+  const c = COURSES[game.courseIndex];
+  if (!holeOpen(c, i)) {
+    sfx.wall(1);
+    toast(`FINISH HOLE ${c.firstHole + i - 1} FIRST`);
+    return;
+  }
+  sfx.click();
+  newGame(game.courseIndex, i);
 });
 
 // Keep the countdown / date fresh while the title is showing.
@@ -1251,6 +1369,20 @@ bind('btn-courses', () => {
   $('screen-courses').classList.remove('hidden');
 });
 bind('btn-courses-close', showTitle);
+bind('btn-round', () => newGame(game.courseIndex));
+bind('btn-holes-close', () => {
+  renderCourses();
+  hideScreens();
+  showTitleScene();
+  $('screen-courses').classList.remove('hidden');
+});
+bind('btn-retry', () => {
+  $('btn-next').classList.add('hidden');
+  $('btn-double').classList.add('hidden');
+  $('btn-retry').classList.add('hidden');
+  hideBanner();
+  startHole(game.single);
+});
 bind('btn-next', nextHole);
 bind('btn-menu', () => setPaused(!game.paused));
 bind('btn-resume', () => setPaused(false));
@@ -1270,7 +1402,8 @@ bind('btn-sound', () => {
 bind('btn-quit', () => {
   setPaused(false);
   endTrial();
-  showTitle();
+  if (game.single != null) showHoles(game.courseIndex, game.single);
+  else showTitle();
 });
 bind('btn-view', () => {
   cam.overview = !cam.overview;
@@ -1434,7 +1567,9 @@ frame();
 
 // Android: hardware back button and app backgrounding.
 native.onBack(() => {
-  if (['screen-shop', 'screen-daily', 'screen-courses', 'screen-awards'].some((id) => !$(id).classList.contains('hidden'))) {
+  if (!$('screen-holes').classList.contains('hidden')) {
+    $('btn-holes-close').click();
+  } else if (['screen-shop', 'screen-daily', 'screen-courses', 'screen-awards'].some((id) => !$(id).classList.contains('hidden'))) {
     showTitle();
   } else if (!$('screen-card').classList.contains('hidden')) {
     $('btn-card-close').click();

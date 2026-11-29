@@ -28,6 +28,8 @@ npm test         # headless check: every hole parses and a bot can sink each one
 | Neon Space | Expert | Portals (`@` in, `&` out) | 56 ★ |
 | Clockwork Works | Expert | Pistons (`=` row, `\|` column) slide across the fairway | 72 ★ |
 
+Tapping a course opens its **hole list**: a pixel mini-map of every hole with par, your best score and stars. Play the full round from there, or practise any single hole (each hole opens once the previous one is finished). Single holes count toward stars, coins and awards, but not toward best rounds.
+
 Each course has its own theme (`src/themes.js`): palette, lighting, scenery and sky. The Daily Hole rotates through the themes. Stars unlock later courses, which rewards replaying holes for 3 stars.
 
 `node tests/calibrate.js [courseId] [trials]` runs a bot with human-like aim error (±3°, ±8% power) to estimate strokes per hole. It's how the pars and difficulty labels were set; results are noisy, so use 12+ trials.

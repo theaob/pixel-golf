@@ -42,7 +42,10 @@
         <div id="hint" class="hidden">DRAG BACK TO AIM<br />RELEASE TO PUTT</div>
         <div id="power" class="hidden"><div id="power-fill"></div></div>
         <button id="btn-double" class="btn ad hidden"></button>
-        <button id="btn-next" class="btn big hidden">NEXT HOLE</button>
+        <div class="end-buttons">
+          <button id="btn-retry" class="btn ghost hidden">RETRY</button>
+          <button id="btn-next" class="btn big hidden">NEXT HOLE</button>
+        </div>
       </div>
 
       <div id="screen-title" class="screen">
@@ -104,6 +107,16 @@
           <p class="shop-coins" id="courses-stars"></p>
           <div id="course-list"></div>
           <button id="btn-courses-close" class="btn">BACK</button>
+        </div>
+      </div>
+
+      <div id="screen-holes" class="screen hidden">
+        <div class="panel wide">
+          <h2 id="holes-title">COURSE</h2>
+          <p class="holes-meta" id="holes-meta"></p>
+          <button id="btn-round" class="btn big">PLAY FULL ROUND</button>
+          <div id="hole-grid"></div>
+          <button id="btn-holes-close" class="btn ghost">BACK</button>
         </div>
       </div>
 
