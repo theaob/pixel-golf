@@ -1022,3 +1022,26 @@ tr.total td {
   filter: grayscale(1) brightness(0.85);
   opacity: 0.6;
 }
+
+/* ---------- Privacy / terms links ---------- */
+.legal-links {
+  text-align: center;
+  font-size: 8px;
+  margin: 10px 0 12px;
+  pointer-events: auto;
+}
+.legal-links a {
+  color: inherit;
+  opacity: 0.75;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 6px 4px; /* bigger tap target */
+}
+.title-legal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
+  color: var(--paper);
+  text-shadow: 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 2px 0 var(--ink), 0 -2px 0 var(--ink);
+}

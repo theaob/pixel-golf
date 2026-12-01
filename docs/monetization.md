@@ -81,7 +81,7 @@ retention, and retention drives rewarded views, which earn more per view.
 2. Put the app ID and both ad unit IDs in `admob.json` (the app ID is already
    there). Only release bundles use them, and debug builds keep test ads.
 3. Set up a GDPR consent message in AdMob (Privacy & messaging) so the consent form appears in the EU/UK.
-4. Publish a privacy policy URL and fill in Google Play's **Data safety** form: the AdMob SDK collects the advertising ID and device data.
+4. Publish the privacy policy (`public/privacy.html`, deployed with the site) and fill in Google Play's **Data safety** form: the AdMob SDK collects the advertising ID and device data.
 5. Add `app-ads.txt` to the developer website listed on the Play Store page.
 6. Set the Play Console target audience. Pixel art can appeal to children; if
    under-13s are in the target audience, Families policy rules apply (only

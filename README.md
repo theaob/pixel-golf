@@ -67,6 +67,10 @@ Every push runs `.github/workflows/android.yml`, which builds a debug APK. Downl
 
 Native touches: haptic feedback, the hardware back button opens/closes the pause menu (and exits from the title screen), the game pauses when the app goes to the background, portrait lock, fullscreen, and pixel-art launcher icons and splash screen (`python3 scripts/android-icons.py` regenerates them).
 
+### Privacy policy and terms
+
+`public/privacy.html` and `public/terms.html` are published with the web build: https://theaob.github.io/pixel-golf/privacy.html and https://theaob.github.io/pixel-golf/terms.html once `main` is deployed. Both are linked from the title screen and the pause menu. Use the privacy URL in Play Console (App content → Privacy policy). Update them if the game starts collecting new data, for example by adding analytics, accounts or purchases.
+
 ### Google Play release (signed AAB)
 
 Every push builds a **signed release bundle** (`pixel-golf-release-aab-1.0.N` under the run's Artifacts) once the signing secrets and AdMob IDs below are in place. Debug APKs keep Google's test ads, and only the release bundle uses your real ad units.
