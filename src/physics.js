@@ -25,6 +25,7 @@ const SPINNER_E = 0.8;
 const STOP_SPEED = 0.07;
 const SINK_SPEED = 3.2; // faster than this and the ball lips out
 const MAX_ROLL_TIME = 25;
+const SLOW_LIMIT = 0.75; // seconds below STOP_SPEED before we call it stopped
 
 const BLOCK_E = 0.7;
 
@@ -213,6 +214,7 @@ export function shoot(ball, dirX, dirZ, power, clubPower = 1) {
   ball.vz = (dirZ / len) * s;
   ball.moving = true;
   ball.time = 0;
+  ball.slowTime = 0;
   ball.lastSafe = { x: ball.x, z: ball.z };
 }
 
@@ -286,13 +288,17 @@ export function stepBall(ball, course, t, events) {
   const hd = Math.hypot(hx, hz);
   let speed = Math.hypot(ball.vx, ball.vz);
   if (hd < HOLE_R) {
-    if (speed < SINK_SPEED && hd < HOLE_R - BALL_R * 0.25) {
+    // Well inside at a sinkable speed, or barely moving anywhere over the
+    // hole: it drops in. (A slow ball can't hang on the rim.)
+    if ((speed < SINK_SPEED && hd < HOLE_R - BALL_R * 0.25) || speed < STOP_SPEED * 2) {
       ball.moving = false;
       ball.vx = ball.vz = 0;
       events.push({ type: 'sink' });
       return;
     }
-    const pull = 9 * (1 - hd / HOLE_R);
+    // Funnel toward the centre; always stronger than rolling friction so a
+    // ball over the hole can never stall near the rim.
+    const pull = 3 + 9 * (1 - hd / HOLE_R);
     ball.vx += (hx / (hd || 1)) * pull * dt;
     ball.vz += (hz / (hd || 1)) * pull * dt;
   }
@@ -431,7 +437,14 @@ export function stepBall(ball, course, t, events) {
 
   speed = Math.hypot(ball.vx, ball.vz);
   const onSlope = now.type === T.SLOPE || now.type === T.BOOST;
-  if ((speed < STOP_SPEED && !onSlope && hd >= HOLE_R) || ball.time > MAX_ROLL_TIME) {
+  // Watchdog: a ball that has barely moved for a while is at rest, even on a
+  // slope (e.g. leaning against a wall) where it would otherwise jitter.
+  ball.slowTime = speed < STOP_SPEED ? (ball.slowTime || 0) + dt : 0;
+  if (
+    (speed < STOP_SPEED && !onSlope && hd >= HOLE_R) ||
+    (ball.slowTime > SLOW_LIMIT && hd >= HOLE_R) ||
+    ball.time > MAX_ROLL_TIME
+  ) {
     ball.moving = false;
     ball.vx = ball.vz = 0;
     events.push({ type: 'stop' });
