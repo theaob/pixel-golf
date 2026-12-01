@@ -354,7 +354,11 @@ h1 span:last-child {
 .panel {
   width: min(320px, 88vw);
   max-height: 90vh;
+  max-height: 90dvh;
   overflow: auto;
+  overscroll-behavior: contain; /* don't drag the page behind the list */
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   background: var(--paper);
   color: var(--ink);
   padding: 20px 20px 8px;
