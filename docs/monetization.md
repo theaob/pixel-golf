@@ -71,15 +71,16 @@ retention, and retention drives rewarded views, which earn more per view.
   required.
 - The web build shows no ads. Add `?ads=mock` to the URL (or run `npm run dev`)
   to get placeholder ads that exercise every flow.
-- Ads currently use **Google's public test IDs**, so they're safe to click
-  while developing.
+- Debug builds always use **Google's public test IDs**, so they're safe to click
+  while developing. Signed release bundles use the real IDs from the
+  `ADMOB_*` repository variables, and refuse to build without them.
 
 ## Go-live checklist
 
 1. Create an AdMob account and app, plus one **rewarded** and one **interstitial** ad unit.
-2. Replace the test IDs:
-   - app ID: `android/app/src/main/res/values/strings.xml` (`admob_app_id`)
-   - ad unit IDs: `AD_CONFIG` in `src/ads.js`; also set `testing: false`
+2. Add the app ID and both ad unit IDs as GitHub repository variables
+   `ADMOB_APP_ID`, `ADMOB_REWARDED` and `ADMOB_INTERSTITIAL` (see the README's
+   Google Play section). Only release bundles use them, and debug builds keep test ads.
 3. Set up a GDPR consent message in AdMob (Privacy & messaging) so the consent form appears in the EU/UK.
 4. Publish a privacy policy URL and fill in Google Play's **Data safety** form: the AdMob SDK collects the advertising ID and device data.
 5. Add `app-ads.txt` to the developer website listed on the Play Store page.

@@ -3,11 +3,17 @@
 // development or with ?ads=mock on the web; nothing otherwise.
 import { AdMob, AdmobConsentStatus, RewardAdPluginEvents } from '@capacitor-community/admob';
 
-// Google's public TEST ids. Replace with your own before publishing (README).
+// Real ad units are baked into release builds at build time
+// (VITE_ADMOB_REWARDED / VITE_ADMOB_INTERSTITIAL, from GitHub repository
+// variables in CI). Every other build uses Google's public TEST units, so
+// testing never generates invalid clicks on the real account.
+const REAL_REWARDED = import.meta.env?.VITE_ADMOB_REWARDED;
+const REAL_INTERSTITIAL = import.meta.env?.VITE_ADMOB_INTERSTITIAL;
+const useReal = !!(REAL_REWARDED && REAL_INTERSTITIAL);
 export const AD_CONFIG = {
-  testing: true,
-  rewarded: 'ca-app-pub-3940256099942544/5224354917',
-  interstitial: 'ca-app-pub-3940256099942544/1033173712',
+  testing: !useReal,
+  rewarded: useReal ? REAL_REWARDED : 'ca-app-pub-3940256099942544/5224354917',
+  interstitial: useReal ? REAL_INTERSTITIAL : 'ca-app-pub-3940256099942544/1033173712',
 };
 
 export const PACING = {

@@ -67,18 +67,47 @@ Every push runs `.github/workflows/android.yml`, which builds a debug APK. Downl
 
 Native touches: haptic feedback, the hardware back button opens/closes the pause menu (and exits from the title screen), the game pauses when the app goes to the background, portrait lock, fullscreen, and pixel-art launcher icons and splash screen (`python3 scripts/android-icons.py` regenerates them).
 
-### Google Play release
+### Google Play release (signed AAB)
 
-The workflow also builds a signed release bundle (`.aab`) once these repository secrets exist:
+Every push builds a **signed release bundle** (`pixel-golf-release-aab-1.0.N` under the run's Artifacts) once the signing secrets and AdMob variables below exist. Debug APKs keep Google's test ads, and only the release bundle uses your real ad units.
+
+**1. Create the upload key on your own computer** (needs a JDK; keep the file and passwords somewhere safe, such as a password manager):
+
+```bash
+keytool -genkeypair -v -keystore pixelgolf-upload.jks -alias upload \
+  -keyalg RSA -keysize 2048 -validity 10000
+```
+
+**2. Base64-encode it:**
+
+| OS | Command |
+| --- | --- |
+| macOS | `base64 -i pixelgolf-upload.jks \| pbcopy` (copies to clipboard) |
+| Linux | `base64 -w0 pixelgolf-upload.jks` |
+| Windows (PowerShell) | `[Convert]::ToBase64String([IO.File]::ReadAllBytes("pixelgolf-upload.jks")) \| Set-Clipboard` |
+
+**3. Add repository secrets** (GitHub → Settings → Secrets and variables → Actions → *Secrets*):
 
 | Secret | Value |
 | --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 release.jks` |
-| `ANDROID_KEYSTORE_PASSWORD` | keystore password |
-| `ANDROID_KEY_ALIAS` | key alias |
-| `ANDROID_KEY_PASSWORD` | key password |
+| `ANDROID_KEYSTORE_BASE64` | the base64 text from step 2 |
+| `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
+| `ANDROID_KEY_ALIAS` | `upload` |
+| `ANDROID_KEY_PASSWORD` | the key password (same as the keystore password unless you set a different one) |
 
-Create the keystore once with `keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias pixelgolf` and keep it safe: Play requires every update to be signed with the same key.
+**4. Add repository variables** (same page → *Variables*). These aren't secret; they ship inside the app.
+
+| Variable | Example format |
+| --- | --- |
+| `ADMOB_APP_ID` | `ca-app-pub-1234567890123456~1234567890` |
+| `ADMOB_REWARDED` | `ca-app-pub-1234567890123456/1234567890` |
+| `ADMOB_INTERSTITIAL` | `ca-app-pub-1234567890123456/1234567890` |
+
+The release build stops with a clear error if any of these is missing, malformed, or still Google's test ID.
+
+**5. Push (or re-run the workflow)**, then download the `.aab` from the run's Artifacts and upload it in Play Console (start with *Testing → Internal testing*). Keep **Play App Signing** on (the default): Google holds the final app-signing key, and your upload key can be reset through Play support if it's ever lost.
+
+`versionCode` is the workflow run number, so every build can be uploaded without editing version numbers.
 
 ## How the look works
 

@@ -47,7 +47,33 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
-      # Signed release bundle for Google Play, built only when signing secrets exist.
+      # Signed release bundle for Google Play, built only when signing secrets
+      # exist. It needs the real AdMob ids (repository variables) and refuses
+      # to build with missing or malformed ones rather than ship test ads.
+      - name: Check AdMob ids for release
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID }}
+          ADMOB_REWARDED: ${{ vars.ADMOB_REWARDED }}
+          ADMOB_INTERSTITIAL: ${{ vars.ADMOB_INTERSTITIAL }}
+        run: |
+          ok=1
+          [[ "$ADMOB_APP_ID" =~ ^ca-app-pub-[0-9]{16}~[0-9]{10}$ ]] || { echo "::error::Repository variable ADMOB_APP_ID is missing or not like ca-app-pub-0000000000000000~0000000000"; ok=0; }
+          [[ "$ADMOB_REWARDED" =~ ^ca-app-pub-[0-9]{16}/[0-9]{10}$ ]] || { echo "::error::Repository variable ADMOB_REWARDED is missing or not like ca-app-pub-0000000000000000/0000000000"; ok=0; }
+          [[ "$ADMOB_INTERSTITIAL" =~ ^ca-app-pub-[0-9]{16}/[0-9]{10}$ ]] || { echo "::error::Repository variable ADMOB_INTERSTITIAL is missing or not like ca-app-pub-0000000000000000/0000000000"; ok=0; }
+          [[ "$ADMOB_APP_ID" == ca-app-pub-3940256099942544* ]] && { echo "::error::ADMOB_APP_ID is Google's test id"; ok=0; }
+          [ $ok = 1 ]
+
+      - name: Rebuild web app with real ad units
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          VITE_ADMOB_REWARDED: ${{ vars.ADMOB_REWARDED }}
+          VITE_ADMOB_INTERSTITIAL: ${{ vars.ADMOB_INTERSTITIAL }}
+        run: |
+          npm run build
+          grep -q "$VITE_ADMOB_REWARDED" dist/assets/*.js || { echo "::error::real ad unit missing from bundle"; exit 1; }
+          npx cap sync android
+
       - name: Build signed release bundle
         if: env.HAS_KEYSTORE == 'true'
         working-directory: android
@@ -56,12 +82,16 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID }}
         run: |
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
-          ./gradlew bundleRelease --no-daemon
+          ./gradlew bundleRelease --no-daemon --stacktrace
+          rm -f "$RUNNER_TEMP/release.jks"
+
       - uses: actions/upload-artifact@v4
         if: env.HAS_KEYSTORE == 'true'
         with:
-          name: pixel-golf-release-aab
+          name: pixel-golf-release-aab-${{ env.VERSION_NAME }}
           path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error

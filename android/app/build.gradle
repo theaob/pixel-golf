@@ -29,8 +29,15 @@ android {
             }
         }
     }
+    // AdMob app id: Google's TEST id for debug builds; release builds take the
+    // real one from ADMOB_APP_ID (a GitHub repository variable in CI).
+    def admobTestAppId = "ca-app-pub-3940256099942544~3347511713"
     buildTypes {
+        debug {
+            resValue "string", "admob_app_id", admobTestAppId
+        }
         release {
+            resValue "string", "admob_app_id", (System.getenv("ADMOB_APP_ID") ?: admobTestAppId)
             if (keystorePath) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
