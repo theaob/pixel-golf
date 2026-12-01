@@ -69,7 +69,7 @@ Native touches: haptic feedback, the hardware back button opens/closes the pause
 
 ### Google Play release (signed AAB)
 
-Every push builds a **signed release bundle** (`pixel-golf-release-aab-1.0.N` under the run's Artifacts) once the signing secrets and AdMob variables below exist. Debug APKs keep Google's test ads, and only the release bundle uses your real ad units.
+Every push builds a **signed release bundle** (`pixel-golf-release-aab-1.0.N` under the run's Artifacts) once the signing secrets and AdMob IDs below are in place. Debug APKs keep Google's test ads, and only the release bundle uses your real ad units.
 
 **1. Create the upload key on your own computer** (needs a JDK; keep the file and passwords somewhere safe, such as a password manager):
 
@@ -95,15 +95,7 @@ keytool -genkeypair -v -keystore pixelgolf-upload.jks -alias upload \
 | `ANDROID_KEY_ALIAS` | `upload` |
 | `ANDROID_KEY_PASSWORD` | the key password (same as the keystore password unless you set a different one) |
 
-**4. Add repository variables** (same page → *Variables*). These aren't secret; they ship inside the app.
-
-| Variable | Example format |
-| --- | --- |
-| `ADMOB_APP_ID` | `ca-app-pub-1234567890123456~1234567890` |
-| `ADMOB_REWARDED` | `ca-app-pub-1234567890123456/1234567890` |
-| `ADMOB_INTERSTITIAL` | `ca-app-pub-1234567890123456/1234567890` |
-
-The release build stops with a clear error if any of these is missing, malformed, or still Google's test ID.
+**4. Fill in `admob.json`** at the repo root with your AdMob app ID and the rewarded and interstitial ad unit IDs. These aren't secret; they ship inside the app. Only signed release builds use them. Repository variables `ADMOB_APP_ID`, `ADMOB_REWARDED` and `ADMOB_INTERSTITIAL` override the file if set. The release build stops with a clear error if an ID is missing, malformed or still Google's test ID.
 
 **5. Push (or re-run the workflow)**, then download the `.aab` from the run's Artifacts and upload it in Play Console (start with *Testing → Internal testing*). Keep **Play App Signing** on (the default): Google holds the final app-signing key, and your upload key can be reset through Play support if it's ever lost.
 

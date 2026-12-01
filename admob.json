@@ -1,0 +1,6 @@
+{
+  "_comment": "Real AdMob ids, used ONLY by signed release builds (debug builds always use Google's test ids). Not secret: they ship inside the app. GitHub repository variables ADMOB_APP_ID / ADMOB_REWARDED / ADMOB_INTERSTITIAL override these if set.",
+  "appId": "ca-app-pub-3615836489279250~4925944371",
+  "rewarded": "",
+  "interstitial": ""
+}

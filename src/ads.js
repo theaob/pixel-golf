@@ -2,13 +2,16 @@
 // natural breaks, with strict pacing). AdMob on Android; a visible mock in
 // development or with ?ads=mock on the web; nothing otherwise.
 import { AdMob, AdmobConsentStatus, RewardAdPluginEvents } from '@capacitor-community/admob';
+import admobConfig from '../admob.json' with { type: 'json' };
 
-// Real ad units are baked into release builds at build time
-// (VITE_ADMOB_REWARDED / VITE_ADMOB_INTERSTITIAL, from GitHub repository
-// variables in CI). Every other build uses Google's public TEST units, so
-// testing never generates invalid clicks on the real account.
-const REAL_REWARDED = import.meta.env?.VITE_ADMOB_REWARDED;
-const REAL_INTERSTITIAL = import.meta.env?.VITE_ADMOB_INTERSTITIAL;
+// Real ad units come from admob.json and are used only in release builds
+// (VITE_RELEASE=1, set by CI when building the Play bundle);
+// VITE_ADMOB_REWARDED / VITE_ADMOB_INTERSTITIAL override them. Every other
+// build uses Google's public TEST units, so testing never generates invalid
+// clicks on the real account.
+const RELEASE = import.meta.env?.VITE_RELEASE === '1';
+const REAL_REWARDED = import.meta.env?.VITE_ADMOB_REWARDED || (RELEASE ? admobConfig.rewarded : '');
+const REAL_INTERSTITIAL = import.meta.env?.VITE_ADMOB_INTERSTITIAL || (RELEASE ? admobConfig.interstitial : '');
 const useReal = !!(REAL_REWARDED && REAL_INTERSTITIAL);
 export const AD_CONFIG = {
   testing: !useReal,
