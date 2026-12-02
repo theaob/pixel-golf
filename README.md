@@ -103,6 +103,8 @@ keytool -genkeypair -v -keystore pixelgolf-upload.jks -alias upload \
 
 **5. Push (or re-run the workflow)**, then download the `.aab` from the run's Artifacts and upload it in Play Console (start with *Testing → Internal testing*). Keep **Play App Signing** on (the default): Google holds the final app-signing key, and your upload key can be reset through Play support if it's ever lost.
 
+The same upload key also signs the **debug APK**, so every test build installs over the previous one and keeps your progress. CI checks that both artifacts carry the same certificate. A copy installed from Google Play is signed by Google's app-signing key, so test APKs can't update it; uninstall one to install the other.
+
 `versionCode` is the workflow run number, so every build can be uploaded without editing version numbers.
 
 ## How the look works

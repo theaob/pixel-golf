@@ -36,6 +36,9 @@ android {
     buildTypes {
         debug {
             resValue "string", "admob_app_id", admobTestAppId
+            // Sign debug builds with the upload key too (when CI provides it),
+            // so each new test APK installs over the previous one.
+            if (keystorePath) signingConfig signingConfigs.release
         }
         release {
             resValue "string", "admob_app_id", (System.getenv("ADMOB_APP_ID") ?: admobConfig.appId ?: admobTestAppId)
