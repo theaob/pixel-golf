@@ -112,9 +112,14 @@ jobs:
       - name: Check APK and AAB share the upload key
         if: env.HAS_KEYSTORE == 'true'
         run: |
-          fp() { keytool -printcert -jarfile "$1" | grep -m1 'SHA256:' | awk '{print $2}'; }
-          apk=$(fp android/app/build/outputs/apk/debug/app-debug.apk)
-          aab=$(fp android/app/build/outputs/bundle/release/app-release.aab)
+          # APKs use APK Signature Scheme v2/v3 (minSdk 24), which only apksigner
+          # reads; the AAB is JAR-signed, which keytool reads. Compare both as
+          # lowercase hex without colons.
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          apk=$("$apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk \
+            | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
+          aab=$(keytool -printcert -jarfile android/app/build/outputs/bundle/release/app-release.aab \
+            | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
           echo "::notice title=Signing certificate::debug APK $apk | release AAB $aab"
           [ -n "$apk" ] && [ "$apk" = "$aab" ] || { echo "::error::debug APK and release AAB are signed with different keys"; exit 1; }
 
