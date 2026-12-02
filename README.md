@@ -107,6 +107,8 @@ The same upload key also signs the **debug APK**, so every test build installs o
 
 `versionCode` is the workflow run number, so every build can be uploaded without editing version numbers.
 
+**Store listing:** [`store/README.md`](store/README.md) has the listing text, icon, feature graphic, screenshots and the answers for Play Console's content rating, data safety and ads forms, plus the console steps.
+
 ## How the look works
 
 - **Cel shading:** every surface uses `MeshToonMaterial` with a 3-step gradient map, plus crisp `BasicShadowMap` shadows.
