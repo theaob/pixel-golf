@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "io.github.theaob.pixelgolf"
+    namespace = "com.onurbaykal.pixelgolf"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "io.github.theaob.pixelgolf"
+        applicationId "com.onurbaykal.pixelgolf"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI passes these in; local builds fall back to 1 / 1.0.

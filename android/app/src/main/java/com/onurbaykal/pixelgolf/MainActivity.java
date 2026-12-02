@@ -1,4 +1,4 @@
-package io.github.theaob.pixelgolf;
+package com.onurbaykal.pixelgolf;
 
 import com.getcapacitor.BridgeActivity;
 
