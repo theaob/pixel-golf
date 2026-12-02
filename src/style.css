@@ -169,16 +169,25 @@ button {
     inset 0 calc(-2 * var(--px)) 0 0 #d8c7a0;
 }
 
-#btn-next {
+.end-buttons {
   position: absolute;
-  left: 50%;
-  width: auto;
-  min-width: 220px;
-  transform: translateX(-50%);
+  left: 16px;
+  right: 16px;
   bottom: calc(env(safe-area-inset-bottom) + 48px);
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: none;
 }
-#btn-next:active {
-  transform: translateX(-50%) translateY(2px);
+.end-buttons .btn {
+  width: auto;
+  margin: 0;
+}
+#btn-next {
+  min-width: 200px;
+}
+#btn-retry {
+  font-size: 12px;
 }
 
 #banner {
@@ -291,7 +300,7 @@ button {
 }
 
 h1 {
-  margin: 0 0 18px;
+  margin: 0 0 26px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -317,7 +326,7 @@ h1 span:last-child {
 }
 
 .subtitle,
-#title-best,
+.course-best,
 .title-foot {
   font-size: 10px;
   line-height: 1.8;
@@ -330,9 +339,10 @@ h1 span:last-child {
 .subtitle {
   margin: 0 0 26px;
 }
-#title-best {
+.course-best {
   color: var(--accent);
   min-height: 1em;
+  margin: -4px 0 18px;
 }
 .title-foot {
   position: absolute;
@@ -344,7 +354,11 @@ h1 span:last-child {
 .panel {
   width: min(320px, 88vw);
   max-height: 90vh;
+  max-height: 90dvh;
   overflow: auto;
+  overscroll-behavior: contain; /* don't drag the page behind the list */
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   background: var(--paper);
   color: var(--ink);
   padding: 20px 20px 8px;
@@ -397,4 +411,637 @@ tr.total td {
   font-size: 12px;
   margin: 16px 0 0;
   min-height: 1em;
+}
+
+/* ---------- Retention: daily, coins, stars, shop ---------- */
+.px-icon {
+  display: inline-block;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
+.pill .px-icon {
+  margin: -4px 6px -3px 0;
+}
+
+.title-top {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+}
+.title-top .pill {
+  font-size: 12px;
+  padding: 9px 10px 8px;
+}
+
+.btn.daily {
+  background: #ff6fa8;
+  color: var(--ink);
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(-1 * var(--px)) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink),
+    inset 0 calc(-2 * var(--px)) 0 0 #d94a86,
+    inset 0 var(--px) 0 0 #ffc2dc;
+  position: relative;
+  margin-bottom: 22px;
+}
+.daily-label {
+  display: block;
+}
+.daily-sub {
+  display: block;
+  font-size: 9px;
+  margin-top: 10px;
+  line-height: 1.6;
+}
+.badge {
+  position: absolute;
+  top: -12px;
+  right: -8px;
+  background: var(--accent);
+  color: var(--ink);
+  font-size: 9px;
+  padding: 5px 6px 4px;
+  box-shadow: 0 0 0 3px var(--ink);
+  animation: blink 1s steps(2) infinite;
+}
+
+.course-stars {
+  font-size: 9px;
+  margin-left: 6px;
+}
+.course-stars .px-icon {
+  margin: -4px 2px -2px 0;
+}
+.course-stars .px-icon path {
+  fill: var(--ink);
+}
+
+#toast {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  bottom: calc(env(safe-area-inset-bottom) + 196px);
+  background: var(--ink);
+  color: var(--accent);
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: center;
+  padding: 10px 14px 9px;
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--ink);
+  z-index: 10;
+  pointer-events: none;
+  animation: pop 0.35s steps(5) both;
+}
+
+.banner-stars {
+  margin: 4px 0 12px;
+}
+.banner-stars .px-icon {
+  width: 28px;
+  height: 28px;
+  margin: 0 3px;
+}
+.banner-coins .px-icon {
+  margin: -5px 6px -3px 0;
+}
+
+.daily-name {
+  text-align: center;
+  font-size: 10px;
+  margin: -8px 0 14px;
+  opacity: 0.75;
+}
+.daily-score {
+  text-align: center;
+  font-size: 22px;
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+.daily-score small {
+  display: block;
+  font-size: 10px;
+  opacity: 0.7;
+}
+.daily-stats {
+  display: flex;
+  justify-content: space-around;
+  text-align: center;
+  margin-bottom: 12px;
+}
+.daily-stats span {
+  font-size: 16px;
+  display: block;
+  margin-bottom: 6px;
+}
+.daily-stats small {
+  font-size: 8px;
+  opacity: 0.7;
+}
+.daily-next {
+  text-align: center;
+  font-size: 9px;
+  line-height: 1.7;
+  opacity: 0.75;
+  margin: 0 0 4px;
+}
+
+.shop-coins {
+  text-align: center;
+  font-size: 12px;
+  margin: -6px 0 14px;
+}
+.shop-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.skin {
+  font-family: var(--font);
+  background: #f3e6c4;
+  color: var(--ink);
+  padding: 12px 6px 10px;
+  font-size: 8px;
+  line-height: 1.6;
+  box-shadow: 0 0 0 3px var(--ink);
+  margin: 3px;
+}
+.skin.equipped {
+  background: var(--accent);
+}
+.skin.locked {
+  opacity: 0.85;
+}
+.skin .ball {
+  display: block;
+  width: 30px;
+  height: 30px;
+  margin: 0 auto 8px;
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+}
+.skin .price .px-icon {
+  margin: -4px 4px -2px 0;
+}
+
+/* ---------- Course select ---------- */
+.panel.wide {
+  width: min(380px, 92vw);
+}
+#course-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 3px;
+}
+.course-card {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  text-align: left;
+  font-family: var(--font);
+  color: var(--ink);
+  background: #f3e6c4;
+  padding: 8px;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.course-card:active {
+  transform: translateY(2px);
+}
+.cc-swatch {
+  flex: 0 0 34px;
+  background:
+    linear-gradient(var(--c3) 0 30%, transparent 30%),
+    linear-gradient(90deg, var(--c2) 0 18%, var(--c1) 18% 82%, var(--c2) 82%);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.cc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+.cc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.cc-name {
+  font-size: 11px;
+}
+.cc-diff {
+  font-size: 7px;
+  white-space: nowrap;
+}
+.cc-diff .pips {
+  display: inline-flex;
+  gap: 2px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+.cc-diff i {
+  width: 6px;
+  height: 6px;
+  background: #cdbb93;
+  display: inline-block;
+}
+.cc-diff.d1 i.on { background: #2c9b3f; }
+.cc-diff.d2 i.on { background: #e0a83a; }
+.cc-diff.d3 i.on { background: #e8592f; }
+.cc-diff.d4 i.on { background: #8f5bff; }
+.cc-concept {
+  font-size: 8px;
+  opacity: 0.75;
+}
+.cc-meta {
+  font-size: 7px;
+  line-height: 1.7;
+}
+.cc-meta .px-icon {
+  width: 10px;
+  height: 10px;
+  margin: -3px 2px -1px 0;
+}
+.course-card.locked {
+  background: #d9cdb0;
+}
+.course-card.locked .cc-swatch {
+  filter: grayscale(1) brightness(0.8);
+}
+.course-card.locked .cc-name,
+.course-card.locked .cc-concept {
+  opacity: 0.55;
+}
+
+/* ---------- Clubs, ads ---------- */
+.btn.ad {
+  background: #7ef0c4;
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(-1 * var(--px)) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink),
+    inset 0 calc(-2 * var(--px)) 0 0 #2fb38a,
+    inset 0 var(--px) 0 0 #d4fff0;
+  font-size: 11px;
+}
+.btn.ad {
+  white-space: nowrap;
+}
+.btn.ad small {
+  display: block;
+  font-size: 8px;
+  margin-top: 6px;
+}
+.btn.ad:disabled {
+  opacity: 0.6;
+}
+.btn .px-icon.play {
+  margin: -4px 6px -2px 0;
+}
+.btn .px-icon.coin {
+  margin: -4px 0 -2px 2px;
+}
+#btn-double {
+  position: absolute;
+  left: 50%;
+  width: auto;
+  min-width: 220px;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom) + 118px);
+}
+#btn-double:active {
+  transform: translateX(-50%) translateY(2px);
+}
+#btn-save-streak {
+  margin: -8px 0 18px;
+}
+#btn-undo {
+  background: #7ef0c4;
+}
+
+.shop-tabs {
+  display: flex;
+  gap: 10px;
+  margin: 0 3px 4px;
+}
+.shop-tab {
+  flex: 1;
+  font-family: var(--font);
+  font-size: 11px;
+  padding: 10px 0 8px;
+  color: var(--ink);
+  background: #e7d7b3;
+  box-shadow: 0 0 0 3px var(--ink);
+  margin: 3px;
+}
+.shop-tab.active {
+  background: var(--accent);
+}
+.skin .perk {
+  font-size: 7px;
+  opacity: 0.75;
+}
+.club-icon {
+  display: block;
+  width: 30px;
+  height: 30px;
+  margin: 0 auto 8px;
+  background:
+    linear-gradient(var(--grip), var(--grip)) 17px 0 / 4px 9px no-repeat,
+    linear-gradient(#dfe3ea, #dfe3ea) 17px 9px / 3px 15px no-repeat,
+    linear-gradient(var(--head), var(--head)) 6px 22px / 16px 7px no-repeat;
+}
+.skin .try {
+  display: block;
+  margin-top: 8px;
+  background: #7ef0c4;
+  padding: 6px 2px 5px;
+  box-shadow: 0 0 0 2px var(--ink);
+  font-size: 7px;
+}
+.skin .try .px-icon {
+  width: 8px;
+  height: 9px;
+  margin: -2px 3px -1px 0;
+}
+
+.mock-ad {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(26, 20, 38, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mock-ad-box {
+  text-align: center;
+  color: var(--paper);
+  font-size: 12px;
+  line-height: 2;
+  padding: 30px;
+  box-shadow: 0 0 0 3px var(--paper);
+}
+.mock-ad-t {
+  font-size: 22px;
+  color: var(--accent);
+}
+
+/* ---------- More unlockables, awards ---------- */
+.btn-row {
+  display: flex;
+  gap: 14px;
+}
+.btn-row .btn {
+  flex: 1;
+  font-size: 11px;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+.btn-row .btn small {
+  font-size: 8px;
+  opacity: 0.7;
+}
+.shop-tabs {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.shop-tab {
+  flex: 1 1 28%;
+  font-size: 9px;
+}
+.flag-thumb {
+  display: block;
+  width: 36px;
+  height: 24px;
+  margin: 3px auto 11px;
+  image-rendering: pixelated;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.swatch {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  height: 30px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.swatch i {
+  width: 8px;
+  height: 8px;
+  display: block;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.swatch.trails i:nth-child(odd) {
+  transform: translateY(-5px);
+}
+.swatch.fx i:nth-child(even) {
+  transform: translateY(-7px);
+}
+.swatch i.none {
+  background: transparent;
+  box-shadow: none;
+  width: 16px;
+  height: 2px;
+  background: var(--ink);
+  opacity: 0.4;
+}
+.skin.award-item .price {
+  color: #8a5a12;
+}
+.skin .price .px-icon.trophy {
+  margin: -4px 4px -2px 0;
+}
+
+#award-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 3px;
+}
+.award {
+  display: flex;
+  gap: 10px;
+  background: #f3e6c4;
+  padding: 8px;
+  box-shadow: 0 0 0 3px var(--ink);
+  color: var(--ink);
+}
+.award.done {
+  background: #ffe8a3;
+}
+.award-icon .px-icon {
+  width: 28px;
+  height: 28px;
+}
+.award-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.award-name {
+  font-size: 10px;
+}
+.award-desc {
+  font-size: 7px;
+  opacity: 0.75;
+  line-height: 1.5;
+}
+.award-bar {
+  height: 8px;
+  background: #d9c9a3;
+  box-shadow: inset 0 0 0 2px var(--ink);
+  position: relative;
+}
+.award-bar i {
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  max-width: calc(100% - 4px);
+  background: #2c9b3f;
+}
+.award.done .award-bar i {
+  background: #e0a83a;
+}
+.award-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 7px;
+  line-height: 1.5;
+}
+.award-meta span:last-child {
+  text-align: right;
+}
+.award-meta .px-icon {
+  width: 8px;
+  height: 8px;
+  margin: -2px 1px -1px 0;
+}
+#toast small {
+  font-size: 9px;
+  color: var(--paper);
+}
+
+/* ---------- Hole list ---------- */
+.holes-meta {
+  text-align: center;
+  font-size: 8px;
+  line-height: 1.9;
+  margin: -6px 0 4px;
+}
+.holes-meta .px-icon {
+  width: 10px;
+  height: 10px;
+  margin: -3px 2px -1px 0;
+}
+#btn-round {
+  margin: 12px 0 18px;
+}
+#hole-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding: 3px;
+}
+.hole-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font);
+  color: var(--ink);
+  background: #f3e6c4;
+  padding: 8px 4px 7px;
+  box-shadow: 0 0 0 3px var(--ink);
+  min-width: 0;
+}
+.hole-card:active {
+  transform: translateY(2px);
+}
+.hole-card.focus {
+  background: #ffe8a3;
+}
+.hole-map {
+  height: 56px;
+  max-width: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  margin-bottom: 2px;
+}
+.hole-no {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  background: var(--ink);
+  color: var(--accent);
+  font-size: 8px;
+  padding: 3px 4px 2px;
+}
+.hole-name {
+  font-size: 7px;
+  line-height: 1.4;
+  text-align: center;
+  min-height: 2.8em;
+  display: flex;
+  align-items: center;
+}
+.hole-par {
+  font-size: 6px;
+  opacity: 0.75;
+}
+.hole-stars {
+  font-size: 6px;
+  min-height: 12px;
+}
+.hole-stars .px-icon {
+  width: 12px;
+  height: 12px;
+  margin: 0 1px;
+}
+.hole-stars .px-icon.lock {
+  width: 8px;
+  height: 9px;
+  margin: -2px 2px 0 0;
+}
+.hole-card.locked {
+  background: #d9cdb0;
+}
+.hole-card.locked .hole-map {
+  filter: grayscale(1) brightness(0.85);
+  opacity: 0.6;
+}
+
+/* ---------- Privacy / terms links ---------- */
+.legal-links {
+  text-align: center;
+  font-size: 8px;
+  margin: 10px 0 12px;
+  pointer-events: auto;
+}
+.legal-links a {
+  color: inherit;
+  opacity: 0.75;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 6px 4px; /* bigger tap target */
+}
+.title-legal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
+  color: var(--paper);
+  text-shadow: 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 2px 0 var(--ink), 0 -2px 0 var(--ink);
 }

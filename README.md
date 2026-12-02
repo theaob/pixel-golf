@@ -1,6 +1,6 @@
 # Pixel Golf
 
-A mobile-first mini golf game with a low-res pixel-art look and cel shading, built with Three.js and Vite.
+A 66-hole mobile mini golf game across 10 themed courses with a low-res pixel-art look and cel shading, built with Three.js and Vite.
 
 ## Play
 
@@ -13,6 +13,102 @@ npm test         # headless check: every hole parses and a bot can sink each one
 
 **Controls:** drag back from anywhere on the screen and release to putt (slingshot style). Pinch or scroll to zoom. The eye button shows the whole course.
 
+## Courses
+
+| Course | Difficulty | Concept | Unlock |
+| --- | --- | --- | --- |
+| Front Nine | Easy | The basics | open |
+| Back Nine | Medium | Ramps, islands, pinball | open |
+| Candy Land | Easy | Bouncy walls (`wallE`): bank shots | 6 ★ |
+| Frost Peak | Medium | Ice (`i`) is nearly frictionless | 12 ★ |
+| Desert Canyon | Medium | Boost pads (`→←↑↓`) launch the ball | 24 ★ |
+| Sky Islands | Medium | Unrailed bridges (`:`): roll off = out of bounds | 32 ★ |
+| Volcano Isle | Hard | Water becomes lava; narrow paths | 40 ★ |
+| Haunted Manor | Hard | Ghost gates (`G`) rise and sink; solid blocks (`#`) | 48 ★ |
+| Neon Space | Expert | Portals (`@` in, `&` out) | 56 ★ |
+| Clockwork Works | Expert | Pistons (`=` row, `\|` column) slide across the fairway | 72 ★ |
+
+Tapping a course opens its **hole list**: a pixel mini-map of every hole with par, your best score and stars. Play the full round from there, or practise any single hole (each hole opens once the previous one is finished). Single holes count toward stars, coins and awards, but not toward best rounds.
+
+Each course has its own theme (`src/themes.js`): palette, lighting, scenery and sky. The Daily Hole rotates through the themes. Stars unlock later courses, which rewards replaying holes for 3 stars.
+
+`node tests/calibrate.js [courseId] [trials]` runs a bot with human-like aim error (±3°, ±8% power) to estimate strokes per hole. It's how the pars and difficulty labels were set; results are noisy, so use 12+ trials.
+
+## Clubs and ads
+
+Clubs (Pro Shop → Clubs) change how shots play: a longer aim line, more power, or an aim line that previews the real shot path through 1–3 bounces. The game earns money from ads, mostly opt-in rewarded videos (double coins, mulligan, try a club, save a streak, free coins) plus rare, strictly paced interstitials. See [docs/monetization.md](docs/monetization.md) for the full design and the go-live checklist. Ads use Google's test IDs until you replace them. On the web, add `?ads=mock` to try every ad flow with placeholder ads.
+
+## Unlockables and awards
+
+The Pro Shop sells five kinds of items: **balls** (including patterned ones), **clubs**, **trails**, **flags** (12×8 pixel-art designs) and **party** celebrations for when the ball drops. Most cost coins. Some can only be earned through **awards**: 16 achievements, such as an ace, a 7-day streak, 100 bumper hits or finishing every course. The Awards screen shows progress bars and rewards. Items and awards are defined in `src/unlockables.js` (balls and clubs in `src/progress.js`). `tests/progress.test.js` checks that every award reward exists and that award-only items can't be bought.
+
+## Keep-coming-back features
+
+- **Daily Hole:** a new procedurally generated hole every day (`src/daily.js`), the same for everyone on that date. Your first finish of the day counts; replays are for fun. `npm test` plays 45 days of generated holes with the bot, and `node tests/daily.test.js 365` checks a full year.
+- **Streak:** finishing the daily hole on consecutive days grows a 🔥 streak that boosts the coin reward.
+- **Daily gift:** coins for opening the game each day, growing for consecutive days.
+- **Stars:** every hole awards 1–3 stars (finish / par / under par). Each nine has 27 to collect, and new stars pay a bonus.
+- **Ball shop:** spend coins on ball skins with coloured trails.
+- **Share:** a spoiler-free result for the daily hole (system share sheet on Android, clipboard on desktop).
+- **Reminders (Android):** opt-in local notification the next day, at about the time you played, mentioning your streak. Toggle it in the pause menu.
+
+Progress lives in `src/progress.js` (unit tested in `tests/progress.test.js`). It is saved in local storage and, on Android, backed up to native storage.
+
+## Android app
+
+The game is wrapped as a native Android app with [Capacitor](https://capacitorjs.com/). The `android/` folder is a normal Android Studio project.
+
+```bash
+npm run build && npx cap sync android   # copy the latest web build into the app
+npx cap open android                    # open in Android Studio, then Run
+```
+
+Every push runs `.github/workflows/android.yml`, which builds a debug APK. Download `pixel-golf-debug-apk` from the run's **Artifacts**, copy it to a phone and install it (allow installs from unknown sources).
+
+Native touches: haptic feedback, the hardware back button opens/closes the pause menu (and exits from the title screen), the game pauses when the app goes to the background, portrait lock, fullscreen, and pixel-art launcher icon ("On the lip": adaptive layers, Android 13 themed-icon silhouette), splash screen, notification icon, Play Store icon (`store/play-icon-512.png`) and web icons, all generated by `python3 scripts/android-icons.py`.
+
+### Privacy policy and terms
+
+`public/privacy.html` and `public/terms.html` are published with the web build: https://theaob.github.io/pixel-golf/privacy.html and https://theaob.github.io/pixel-golf/terms.html once `main` is deployed. Both are linked from the title screen and the pause menu. Use the privacy URL in Play Console (App content → Privacy policy). Update them if the game starts collecting new data, for example by adding analytics, accounts or purchases.
+
+### Google Play release (signed AAB)
+
+Every push builds a **signed release bundle** (`pixel-golf-release-aab-1.0.N` under the run's Artifacts) once the signing secrets and AdMob IDs below are in place. Debug APKs keep Google's test ads, and only the release bundle uses your real ad units.
+
+**1. Create the upload key on your own computer** (needs a JDK; keep the file and passwords somewhere safe, such as a password manager):
+
+```bash
+keytool -genkeypair -v -keystore pixelgolf-upload.jks -alias upload \
+  -keyalg RSA -keysize 2048 -validity 10000
+```
+
+**2. Base64-encode it:**
+
+| OS | Command |
+| --- | --- |
+| macOS | `base64 -i pixelgolf-upload.jks \| pbcopy` (copies to clipboard) |
+| Linux | `base64 -w0 pixelgolf-upload.jks` |
+| Windows (PowerShell) | `[Convert]::ToBase64String([IO.File]::ReadAllBytes("pixelgolf-upload.jks")) \| Set-Clipboard` |
+
+**3. Add repository secrets** (GitHub → Settings → Secrets and variables → Actions → *Secrets*):
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | the base64 text from step 2 |
+| `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
+| `ANDROID_KEY_ALIAS` | `upload` |
+| `ANDROID_KEY_PASSWORD` | the key password (same as the keystore password unless you set a different one) |
+
+**4. Fill in `admob.json`** at the repo root with your AdMob app ID and the rewarded and interstitial ad unit IDs. These aren't secret; they ship inside the app. Only signed release builds use them. Repository variables `ADMOB_APP_ID`, `ADMOB_REWARDED` and `ADMOB_INTERSTITIAL` override the file if set. The release build stops with a clear error if an ID is missing, malformed or still Google's test ID.
+
+**5. Push (or re-run the workflow)**, then download the `.aab` from the run's Artifacts and upload it in Play Console (start with *Testing → Internal testing*). Keep **Play App Signing** on (the default): Google holds the final app-signing key, and your upload key can be reset through Play support if it's ever lost.
+
+The same upload key also signs the **debug APK**, so every test build installs over the previous one and keeps your progress. CI checks that both artifacts carry the same certificate. A copy installed from Google Play is signed by Google's app-signing key, so test APKs can't update it; uninstall one to install the other.
+
+`versionCode` is the workflow run number, so every build can be uploaded without editing version numbers.
+
+**Store listing:** [`store/README.md`](store/README.md) has the listing text, icon, feature graphic, screenshots and the answers for Play Console's content rating, data safety and ads forms, plus the console steps.
+
 ## How the look works
 
 - **Cel shading:** every surface uses `MeshToonMaterial` with a 3-step gradient map, plus crisp `BasicShadowMap` shadows.
@@ -23,7 +119,13 @@ npm test         # headless check: every hole parses and a bot can sink each one
 
 | File | Purpose |
 | --- | --- |
-| `src/levels.js` | The 9 holes as ASCII tile maps (legend at top of file) |
+| `src/levels.js` | The 18 holes (two nines) as ASCII tile maps (legend at top of file) |
+| `src/native.js` | Android hooks via Capacitor (haptics, back button, app pause, reminders, share, save backup); web fallbacks |
+| `src/daily.js` | Daily hole generator (seeded by date) and connectivity check |
+| `src/progress.js` | Coins, stars, streaks, gift, cosmetics, clubs, awards, settings |
+| `src/unlockables.js` | Trails, flags, celebrations, awards |
+| `src/ads.js` | AdMob wrapper, consent, interstitial pacing rules, web mock |
+| `src/themes.js` | Course themes: palette, lighting, scenery |
 | `src/course.js` | Parses levels and works out heights, slopes and walls (no rendering) |
 | `src/physics.js` | Fixed-step ball physics: slopes, friction, sand, walls, bumpers, spinners, cup |
 | `src/renderer.js` | Low-res render targets + outline/composite shader |
@@ -31,7 +133,7 @@ npm test         # headless check: every hole parses and a bot can sink each one
 | `src/main.js` | Game loop, camera, touch input, HUD and flow |
 | `src/audio.js` | Synthesized chiptune sound effects (WebAudio, no assets) |
 
-To add a hole, append a map to `LEVELS` in `src/levels.js` and run `npm test`.
+To add a hole, append a map to `FRONT_NINE` or `BACK_NINE` in `src/levels.js` (or add a new entry to `COURSES`) and run `npm test`.
 
 ## Deploying to GitHub Pages
 

@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pixel Golf</string>
+    <string name="title_activity_main">Pixel Golf</string>
+    <string name="package_name">com.onurbaykal.pixelgolf</string>
+    <string name="custom_url_scheme">com.onurbaykal.pixelgolf</string>
+    <!-- admob_app_id is set per build type in app/build.gradle. -->
+</resources>

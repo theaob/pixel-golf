@@ -1,0 +1,15 @@
+{
+  "appId": "com.onurbaykal.pixelgolf",
+  "appName": "Pixel Golf",
+  "webDir": "dist",
+  "backgroundColor": "#2b6a4f",
+  "android": {
+    "backgroundColor": "#2b6a4f"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_pixelgolf",
+      "iconColor": "#6CC24A"
+    }
+  }
+}

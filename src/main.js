@@ -1,14 +1,57 @@
 import * as THREE from 'three';
+import '@fontsource/press-start-2p/400.css';
 import './style.css';
-import { LEVELS } from './levels.js';
+import { COURSES } from './levels.js';
 import { parseLevel, heightAt, BALL_R, T, tileAt } from './course.js';
-import { createBall, shoot, stepBall, DT } from './physics.js';
+import { createBall, shoot, stepBall, pushResting, aimRay, rollDistance, DT, MAX_SPEED } from './physics.js';
 import { PixelRenderer } from './renderer.js';
-import { CourseView, createBallMesh, PALETTE } from './world.js';
+import { CourseView, createBallMesh, setBallSkin, createClubMesh, setClubColors, PALETTE } from './world.js';
 import { Sfx } from './audio.js';
+import { native } from './native.js';
+import { dailyLevel, dateKey } from './daily.js';
+import { createProgress, SKINS, CLUBS, CATALOG, FREE_COINS_AD, SAVE_KEY } from './progress.js';
+import { AWARDS, awardById } from './unlockables.js';
+import { createAds } from './ads.js';
+import { ICONS, stars as starIcons } from './icons.js';
+import { themeFor } from './themes.js';
+
+const DIFFICULTY = ['', 'EASY', 'MEDIUM', 'HARD', 'EXPERT'];
+const DAILY_THEMES = ['meadow', 'frost', 'desert', 'volcano', 'space', 'candy', 'sky', 'haunted', 'clockwork'];
+const totalStars = () => COURSES.reduce((a, c) => a + progress.courseStars(c.id, c.holes), 0);
+const isUnlocked = (c) => totalStars() >= (c.unlock || 0);
+
+const SHARE_URL = 'https://theaob.github.io/pixel-golf/';
 
 const MAX_STROKES = 10;
+let course = COURSES[0]; // the nine being played
+let LEVELS = course.holes;
+const holeNo = (i) => course.firstHole + i;
+const holeId = (i) => `${course.id}:${i}`;
 const $ = (id) => document.getElementById(id);
+
+const storage = {
+  getItem(k) {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  setItem(k, v) {
+    try {
+      localStorage.setItem(k, v);
+    } catch {}
+  },
+};
+const progress = createProgress(storage);
+progress.onChange((d) => native.backup(JSON.stringify(d)));
+
+const ads = createAds({
+  isNative: native.isNative,
+  progress,
+  mock: import.meta.env.DEV || new URLSearchParams(location.search).get('ads') === 'mock',
+});
+ads.init().then(() => refreshAdButtons());
 
 // ---------------------------------------------------------------------------
 // Renderer, scene, camera
@@ -92,7 +135,7 @@ function overviewFor(course) {
 // ---------------------------------------------------------------------------
 // Ball, aim indicator, particles
 
-const ballMesh = createBallMesh();
+const ballMesh = createBallMesh(progress.equipped());
 scene.add(ballMesh);
 
 const shadowBlob = new THREE.Mesh(
@@ -102,7 +145,7 @@ const shadowBlob = new THREE.Mesh(
 shadowBlob.rotation.x = -Math.PI / 2;
 scene.add(shadowBlob);
 
-const AIM_DOTS = 16;
+const AIM_DOTS = 48;
 const aimGroup = new THREE.Group();
 const dotGeo = new THREE.PlaneGeometry(0.09, 0.09);
 dotGeo.rotateX(-Math.PI / 2);
@@ -118,6 +161,11 @@ const aimRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xf
 aimGroup.add(aimRing);
 aimGroup.visible = false;
 scene.add(aimGroup);
+
+const clubMesh = createClubMesh(progress.club());
+clubMesh.visible = false;
+scene.add(clubMesh);
+const swing = { t: 0, from: 0 }; // swing animation after a shot
 
 const particles = [];
 const partGeo = new THREE.BoxGeometry(0.06, 0.06, 0.06);
@@ -181,8 +229,17 @@ function loadHole(i) {
   }
   game.holeIndex = i;
   game.course = parseLevel(LEVELS[i]);
-  game.view = new CourseView(game.course);
+  const theme = themeFor(course.theme);
+  game.theme = theme;
+  game.view = new CourseView(game.course, theme);
   scene.add(game.view.group);
+  game.view.setFlag(progress.equippedItem('flags'));
+  hemi.color.set(theme.hemi[0]);
+  hemi.groundColor.set(theme.hemi[1]);
+  hemi.intensity = theme.hemi[2];
+  sun.color.set(theme.sun[0]);
+  sun.intensity = theme.sun[1];
+  pixel.clearColor.set(theme.sky);
   game.ball = createBall(game.course.tee.x, game.course.tee.z);
   game.strokes = 0;
   ballMesh.visible = true;
@@ -203,6 +260,9 @@ function loadHole(i) {
 
 function startHole(i) {
   loadHole(i);
+  game.preShot = null;
+  game.mulliganUsed = false;
+  aim.dir.set(game.course.hole.x - game.course.tee.x, game.course.hole.z - game.course.tee.z).normalize();
   game.state = 'aim';
   cam.overview = false;
   // Start in overview, then glide to the ball.
@@ -210,16 +270,43 @@ function startHole(i) {
   cam.wpp = ov.wpp;
   cam.target.copy(ov.target);
   game.introTimer = 1.6;
-  showBanner(`HOLE ${i + 1}`, `${LEVELS[i].name.toUpperCase()}<br>PAR ${LEVELS[i].par}`, 2200);
+  showBanner(course.daily ? `DAILY #${course.daily.number}` : `HOLE ${holeNo(i)}`, `${LEVELS[i].name.toUpperCase()}<br>PAR ${LEVELS[i].par}`, 2200);
   setHint(true);
 }
 
-function newGame() {
+function dailyCourse(key) {
+  const level = dailyLevel(key);
+  return {
+    id: 'daily',
+    name: `Daily #${level.daily.number}`,
+    firstHole: 1,
+    holes: [level],
+    daily: level.daily,
+    theme: DAILY_THEMES[level.daily.number % DAILY_THEMES.length],
+  };
+}
+
+function startDaily() {
+  game.dailyKey = dateKey();
+  newGame(dailyCourse(game.dailyKey));
+}
+
+// `which` is an index into COURSES or a course object (the daily).
+// `which` is an index into COURSES or a course object (the daily).
+// `single` plays just that hole (practice from the hole list).
+function newGame(which = 0, single = null) {
+  course = typeof which === 'number' ? COURSES[which] : which;
+  LEVELS = course.holes;
   game.scores = [];
+  game.single = single;
+  game.courseIndex = typeof which === 'number' ? which : null;
   hideScreens();
   $('hud').classList.remove('hidden');
-  startHole(0);
+  startHole(single ?? 0);
 }
+
+// A hole opens once the one before it has been finished (in any mode).
+const holeOpen = (c, i) => i === 0 || progress.bestFor(`${c.id}:${i - 1}`) != null;
 
 function resultName(strokes, par) {
   if (strokes === 1) return 'HOLE IN ONE!';
@@ -237,47 +324,207 @@ function holeFinished(pickedUp = false) {
   game.state = 'sunk';
   game.stateTimer = 0;
   const good = strokes <= par;
+  const lockedBefore = COURSES.filter((c) => !isUnlocked(c));
+  const reward = course.daily ? null : progress.recordHole(holeId(game.holeIndex), strokes, par, pickedUp);
+  ads.holeFinished();
+  game.lastReward = reward;
+  setTimeout(checkAwards, 1200);
+  const newlyOpen = lockedBefore.filter(isUnlocked);
+  if (newlyOpen.length) setTimeout(() => toast(`NEW COURSE UNLOCKED!<br>${newlyOpen[0].name.toUpperCase()}`, 3200), 1500);
   setTimeout(() => {
     sfx.fanfare(good);
-    showBanner(pickedUp ? 'PICKED UP' : resultName(strokes, par), `${strokes} STROKE${strokes === 1 ? '' : 'S'}`, 0);
+    let sub = `${strokes} STROKE${strokes === 1 ? '' : 'S'}`;
+    if (reward) {
+      sub = `<div class="banner-stars">${starIcons(reward.stars)}</div>${sub}`;
+      if (reward.coins) sub += `<br><span class="banner-coins">${ICONS.coin}+${reward.coins}</span>`;
+    }
+    showBanner(pickedUp ? 'PICKED UP' : resultName(strokes, par), sub, 0);
     $('btn-next').classList.remove('hidden');
-    $('btn-next').textContent = game.holeIndex === LEVELS.length - 1 ? 'SCORECARD' : 'NEXT HOLE';
+    const canDouble = ads.available && reward && reward.coins > 0;
+    $('btn-double').classList.toggle('hidden', !canDouble);
+    if (canDouble) $('btn-double').innerHTML = `${ICONS.play} WATCH AD: +${reward.coins} ${ICONS.coin}`;
+    $('btn-next').textContent = course.daily
+      ? 'RESULTS'
+      : game.single != null
+        ? 'HOLE LIST'
+        : game.holeIndex === LEVELS.length - 1
+          ? 'SCORECARD'
+          : 'NEXT HOLE';
+    $('btn-retry').classList.toggle('hidden', game.single == null);
   }, pickedUp ? 100 : 700);
   setHint(false);
 }
 
-function nextHole() {
+async function nextHole() {
   sfx.click();
   $('btn-next').classList.add('hidden');
+  $('btn-double').classList.add('hidden');
+  $('btn-retry').classList.add('hidden');
   hideBanner();
+  if (game.single != null) {
+    endTrial();
+    await ads.maybeInterstitial('hole');
+    showHoles(game.courseIndex, game.single);
+    return;
+  }
   if (game.holeIndex >= LEVELS.length - 1) {
     finishRound();
   } else {
+    // A natural break: an interstitial may show here, within the pacing rules.
+    await ads.maybeInterstitial('hole');
     startHole(game.holeIndex + 1);
   }
 }
 
 function finishRound() {
   game.state = 'done';
+  if (course.daily) {
+    showDailyResult();
+    return;
+  }
   const total = game.scores.reduce((a, b) => a + b, 0);
-  let best = null;
-  try {
-    best = Number(localStorage.getItem('pg-best')) || null;
-    if (!best || total < best) {
-      localStorage.setItem('pg-best', String(total));
-    }
-  } catch {}
-  const isBest = !best || total < best;
+  const par = LEVELS.reduce((a, l) => a + l.par, 0);
+  const { isBest } = progress.recordRound(course.id, total, par);
+  checkAwards();
+  endTrial();
   showScorecard(true, isBest);
+}
+
+function untilMidnight() {
+  const now = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const mins = Math.max(1, Math.ceil((next - now) / 60000));
+  return `${Math.floor(mins / 60)}H ${String(mins % 60).padStart(2, '0')}M`;
+}
+
+function endTrial() {
+  if (progress.trialClub) {
+    progress.trialClub = null;
+    setClubColors(clubMesh, progress.club());
+  }
+}
+
+function showDailyResult() {
+  endTrial();
+  const key = game.dailyKey;
+  const level = course.holes[0];
+  const strokes = game.scores[0];
+  const res = progress.recordDaily(key, strokes, level.par);
+  checkAwards();
+  const official = progress.dailyResult(key);
+  const streak = progress.streak(key);
+  const n = level.daily.number;
+  $('daily-title').textContent = `DAILY #${n}`;
+  $('daily-name').textContent = `${level.name.toUpperCase()} · PAR ${level.par}`;
+  $('daily-score').innerHTML =
+    `${official} STROKE${official === 1 ? '' : 'S'}<small>${resultName(official, level.par)}</small>` +
+    (res.first ? '' : `<small>REPLAY: ${strokes} (NOT COUNTED)</small>`);
+  $('daily-streak').innerHTML = `${ICONS.flame}${streak}`;
+  $('daily-coins').innerHTML = res.first ? `${ICONS.coin}+${res.coins}` : '-';
+  game.dailyReward = res.first ? res.coins : 0;
+  $('btn-daily-double').classList.toggle('hidden', !(ads.available && game.dailyReward > 0));
+  $('btn-daily-double').innerHTML = `${ICONS.play} WATCH AD: +${game.dailyReward} ${ICONS.coin}`;
+  $('daily-next').textContent = `NEXT DAILY HOLE IN ${untilMidnight()}`;
+  game.shareText =
+    `Pixel Golf Daily #${n} ⛳\n${level.name} · Par ${level.par}\n` +
+    `${official} stroke${official === 1 ? '' : 's'} (${resultName(official, level.par).replace('!', '')})` +
+    (streak > 1 ? `\n🔥 ${streak}-day streak` : '') +
+    `\n${SHARE_URL}`;
+  const r = progress.data.reminders;
+  $('btn-remind').classList.toggle('hidden', !native.canRemind || r.enabled);
+  if (res.first && r.enabled) native.scheduleReminder(streak);
+  hideScreens();
+  $('hud').classList.add('hidden');
+  $('screen-daily').classList.remove('hidden');
+  if (res.first && streak > 1) toast(`${ICONS.flame} ${streak} DAY STREAK!`);
+}
+
+// Toasts queue up so several unlocks in a row each get their moment.
+let toastTimer = null;
+const toastQueue = [];
+function toast(html, ms = 2200) {
+  if (toastTimer) {
+    toastQueue.push([html, ms]);
+    return;
+  }
+  showToast(html, ms);
+}
+function showToast(html, ms) {
+  const el = $('toast');
+  el.innerHTML = html;
+  el.classList.remove('hidden');
+  el.style.animation = 'none';
+  void el.offsetWidth;
+  el.style.animation = '';
+  toastTimer = setTimeout(() => {
+    el.classList.add('hidden');
+    toastTimer = null;
+    const next = toastQueue.shift();
+    if (next) setTimeout(() => showToast(...next), 150);
+  }, ms);
+}
+
+// ---------------------------------------------------------------------------
+// Awards
+
+function awardCtx() {
+  return {
+    stars: totalStars(),
+    allStars: COURSES.reduce((a, c) => a + c.holes.length * 3, 0),
+    allCourses: COURSES.length,
+  };
+}
+
+function rewardLabel(a) {
+  const parts = [];
+  if (a.reward) parts.push(progress.item(a.reward.cat, a.reward.id).name + ' ' + CAT_LABEL[a.reward.cat]);
+  if (a.coins) parts.push(`${ICONS.coin}${a.coins}`);
+  return parts.join(' + ');
+}
+
+function checkAwards() {
+  for (const a of progress.checkAwards(awardCtx())) {
+    sfx.fanfare(true);
+    toast(`${ICONS.trophy} AWARD: ${a.name}<br><small>${rewardLabel(a)}</small>`, 3000);
+  }
+}
+
+function renderAwards() {
+  const ctx = awardCtx();
+  const done = AWARDS.filter((a) => progress.hasAward(a.id)).length;
+  $('awards-count').innerHTML = `${ICONS.trophy}${done}/${AWARDS.length}`;
+  $('award-list').innerHTML = AWARDS.map((a) => {
+    const has = progress.hasAward(a.id);
+    const [v, goal] = progress.awardProgress(a, ctx);
+    return `<div class="award${has ? ' done' : ''}">
+      <span class="award-icon">${has ? ICONS.trophy : ICONS.trophyEmpty}</span>
+      <span class="award-body">
+        <span class="award-name">${a.name}</span>
+        <span class="award-desc">${a.desc}</span>
+        <span class="award-bar"><i style="width:${Math.round((v / goal) * 100)}%"></i></span>
+        <span class="award-meta"><span>${has ? 'DONE' : `${v}/${goal}`}</span><span>${rewardLabel(a)}</span></span>
+      </span>
+    </div>`;
+  }).join('');
+}
+
+async function enableReminders() {
+  const ok = await native.enableReminders();
+  progress.setReminders(ok);
+  if (ok) {
+    native.scheduleReminder(progress.streak(dateKey()));
+    toast('REMINDER SET FOR TOMORROW');
+  } else {
+    toast('NOTIFICATIONS ARE BLOCKED<br>ENABLE THEM IN SETTINGS', 3000);
+  }
+  return ok;
 }
 
 // ---------------------------------------------------------------------------
 // Physics events -> feedback
 
 function vibrate(ms) {
-  try {
-    navigator.vibrate?.(ms);
-  } catch {}
+  native.vibrate(ms);
 }
 
 function handleEvents(events) {
@@ -289,6 +536,7 @@ function handleEvents(events) {
         if (e.speed > 2) vibrate(8);
         break;
       case 'bumper':
+        progress.bump('bumpers');
         sfx.bumper();
         vibrate(15);
         game.view.bumperHit(e.x, e.z);
@@ -297,6 +545,7 @@ function handleEvents(events) {
         });
         break;
       case 'spinner':
+        progress.bump('spinners');
         sfx.spinner();
         vibrate(10);
         break;
@@ -304,24 +553,42 @@ function handleEvents(events) {
         sfx.sink();
         vibrate([20, 40, 30]);
         game.sinkAnim = 0.001;
-        const y = heightAt(game.course, game.course.hole.x, game.course.hole.z);
-        burst(game.course.hole.x, y + 0.1, game.course.hole.z, PALETTE.flowers.concat([PALETTE.flag]), 40, {
-          speed: 2.2, up: 4.5, life: 1.6, gravity: 7,
-        });
+        celebrate(progress.equippedItem('fx'));
         game.strokes = Math.min(game.strokes, MAX_STROKES);
         holeFinished();
         break;
       }
+      case 'boost':
+        sfx.boost();
+        vibrate(8);
+        break;
+      case 'portal':
+        progress.bump('portals');
+        sfx.portal();
+        vibrate(15);
+        burst(e.x, heightAt(game.course, e.x, e.z) + 0.1, e.z, [game.view.P.portalIn, 0xffffff], 10, { speed: 1, up: 1.5, life: 0.5 });
+        burst(e.tx, heightAt(game.course, e.tx, e.tz) + 0.1, e.tz, [game.view.P.portalOut, 0xffffff], 10, { speed: 1, up: 1.5, life: 0.5 });
+        break;
+      case 'block':
+        sfx.wall(e.speed);
+        if (e.speed > 2) vibrate(8);
+        break;
       case 'water': {
-        sfx.splash();
+        const oob = !!e.oob;
+        if (!oob) progress.bump('splashes');
+        const lava = game.theme.lava && !oob;
+        if (oob) sfx.tone(600, 0.5, { type: 'triangle', vol: 0.2, slide: -500 });
+        else if (lava) sfx.sizzle();
+        else sfx.splash();
         vibrate(30);
         const y = heightAt(game.course, e.x, e.z) - 0.12;
-        burst(e.x, y, e.z, [0xffffff, PALETTE.water, 0xbfe9ff], 24, { speed: 1.2, up: 3, life: 0.8 });
+        const cols = oob ? [0xffffff, 0xe8f4ff] : lava ? [0xffd166, 0xff6a1f, 0x3a2a33] : [0xffffff, game.view.P.water, 0xbfe9ff];
+        burst(e.x, y, e.z, cols, 24, { speed: 1.2, up: 3, life: 0.8 });
         ballMesh.visible = false;
         game.state = 'water';
         game.stateTimer = 1.1;
         game.strokes += 1;
-        showBanner('SPLASH!', '+1 PENALTY', 1100);
+        showBanner(oob ? 'OUT OF BOUNDS!' : lava ? 'TOO HOT!' : 'SPLASH!', '+1 PENALTY', 1100);
         updateHud();
         break;
       }
@@ -330,6 +597,41 @@ function handleEvents(events) {
         break;
     }
   }
+}
+
+// Cup celebration: the equipped style from the shop.
+function celebrate(fx) {
+  const { x, z } = game.course.hole;
+  const y = heightAt(game.course, x, z) + 0.1;
+  const c = fx.colors;
+  if (fx.float) burst(x, y, z, c, 30, { speed: 0.7, up: 1.6, life: 1.8, gravity: -0.6 });
+  else if (fx.fountain && !fx.fireworks) burst(x, y, z, c, 45, { speed: 1.1, up: 6, life: 1.8, gravity: 9 });
+  else burst(x, y, z, c, 40, { speed: 2.2, up: 4.5, life: 1.6, gravity: 7 });
+  if (fx.fireworks) {
+    [0.25, 0.55, 0.85].forEach((delay, i) =>
+      setTimeout(() => {
+        const ox = (i - 1) * 0.9;
+        burst(x + ox, y + 1.6 + i * 0.3, z - 0.4, [c[i % c.length], 0xffffff], 28, { speed: 2.6, up: 0.8, life: 0.9, gravity: 2 });
+        sfx.tone(300 + i * 120, 0.15, { type: 'square', vol: 0.06, slide: 400 });
+      }, delay * 1000),
+    );
+    if (fx.fountain) burst(x, y, z, c, 50, { speed: 1.2, up: 6.5, life: 2, gravity: 9 });
+  }
+}
+
+const RAINBOW = [0xff4f5e, 0xff9f1c, 0xffd166, 0x6cc24a, 0x5ec8ff, 0x8f5bff];
+function spawnTrail(b, co) {
+  const trail = progress.equippedItem('trails');
+  let colors = trail.colors;
+  if (trail.id === 'match') {
+    const t = progress.equipped().trail;
+    colors = t ? [t] : [];
+  }
+  if (trail.rainbow) colors = [RAINBOW[Math.floor(game.time * 12) % RAINBOW.length]];
+  if (!colors.length) return;
+  burst(b.x, heightAt(co, b.x, b.z) + BALL_R * 0.6, b.z, colors, 1, {
+    speed: trail.speed ?? 0.15, up: trail.up ?? 0.4, life: trail.life ?? 0.45, gravity: trail.gravity ?? 0,
+  });
 }
 
 function afterStop() {
@@ -441,6 +743,47 @@ function updateAim(x, y) {
   }
 }
 
+// Dots along the shot. Basic clubs draw a straight line whose length follows
+// power; preview clubs simulate the real shot through a few bounces.
+const DOT_STEP = 0.17;
+function aimPath() {
+  const b = game.ball;
+  const club = progress.club();
+  const pts = [];
+  if (!club.preview) {
+    // Ideal bank-shot line: about as far as the ball rolls on flat grass
+    // (capped by the club), reflecting once off walls, bumpers and blocks.
+    const roll = rollDistance(aim.power * MAX_SPEED * club.power);
+    const len = Math.max(0.3, Math.min(roll, 5 * club.guide));
+    return aimRay(game.course, b.x, b.z, aim.dir.x, aim.dir.y, len, 1, game.time, 0.26, DOT_STEP);
+  }
+  const sim = createBall(b.x, b.z);
+  shoot(sim, aim.dir.x, aim.dir.y, aim.power, club.power);
+  const maxLen = 2.7 * club.guide * (1 + club.preview * 0.6);
+  let travelled = 0;
+  let sinceDot = DOT_STEP - 0.26;
+  let bounces = 0;
+  const events = [];
+  for (let step = 0; step < 240 * 4 && sim.moving; step++) {
+    const px = sim.x, pz = sim.z;
+    events.length = 0;
+    stepBall(sim, game.course, game.time + step * DT, events);
+    if (events.some((e) => e.type === 'portal' || e.type === 'water' || e.type === 'sink')) break;
+    bounces += events.filter((e) => e.type === 'wall' || e.type === 'bumper' || e.type === 'spinner').length;
+    if (bounces > club.preview) break;
+    const d = Math.hypot(sim.x - px, sim.z - pz);
+    travelled += d;
+    sinceDot += d;
+    if (sinceDot >= DOT_STEP) {
+      sinceDot = 0;
+      pts.push([sim.x, sim.z, bounces > 0]);
+      if (pts.length >= AIM_DOTS) break;
+    }
+    if (travelled > maxLen) break;
+  }
+  return pts;
+}
+
 function cancelAim() {
   aim.active = false;
   aim.id = null;
@@ -448,8 +791,11 @@ function cancelAim() {
 }
 
 function takeShot() {
+  game.preShot = { x: game.ball.x, z: game.ball.z, strokes: game.strokes };
   game.strokes += 1;
-  shoot(game.ball, aim.dir.x, aim.dir.y, aim.power);
+  shoot(game.ball, aim.dir.x, aim.dir.y, aim.power, progress.club().power);
+  swing.t = 0.45;
+  swing.from = -(0.12 + 0.55 * aim.power);
   sfx.putt(aim.power);
   vibrate(12);
   game.state = 'roll';
@@ -457,27 +803,47 @@ function takeShot() {
   updateHud();
 }
 
-function updateAimVisual() {
+function updateAimVisual(dt = 1 / 60) {
   const show = aim.active && aim.power > 0 && canAim();
   aimGroup.visible = canAim();
   const b = game.ball;
   const by = heightAt(game.course, b.x, b.z);
   aimRing.position.set(b.x, by + 0.012, b.z);
   aimRing.material.color.set(show ? powerColor(aim.power) : 0xffffff);
-  const n = show ? Math.ceil(aim.power * AIM_DOTS) : 0;
   const col = powerColor(aim.power);
+  const pts = show ? aimPath() : [];
   for (let i = 0; i < AIM_DOTS; i++) {
     const d = aimDots[i];
-    d.visible = i < n;
+    d.visible = i < pts.length;
     if (!d.visible) continue;
-    const dist = 0.26 + i * 0.17;
-    const x = b.x + aim.dir.x * dist;
-    const z = b.z + aim.dir.y * dist;
+    const [x, z, bounced] = pts[i];
     const t = tileAt(game.course, x, z);
     const y = t && t.type !== T.VOID ? heightAt(game.course, x, z) : by;
     d.position.set(x, y + 0.015, z);
-    d.material.color.set(i === n - 1 ? 0xffffff : col);
+    // Dots after a bounce are paler so the rebound reads as a second leg.
+    if (i === pts.length - 1) d.material.color.set(0xffffff);
+    else if (bounced) d.material.color.copy(col).lerp(_white, 0.55);
+    else d.material.color.copy(col);
   }
+
+  // The putter sits behind the ball while aiming, pulls back with power,
+  // then swings through after the shot.
+  const club = clubMesh.userData;
+  if (swing.t > 0) {
+    swing.t = Math.max(0, swing.t - dt);
+    const k = Math.min(1, (0.45 - swing.t) / 0.1);
+    club.swing.rotation.z = swing.from + (0.7 - swing.from) * k;
+    clubMesh.visible = swing.t > 0.05;
+  } else {
+    clubMesh.visible = canAim();
+    const pull = aim.active && aim.power > 0 ? -(0.12 + 0.55 * aim.power) : 0;
+    club.swing.rotation.z += (pull - club.swing.rotation.z) * 0.35;
+    if (clubMesh.visible) {
+      clubMesh.position.set(b.x, by, b.z);
+      clubMesh.rotation.y = Math.atan2(-aim.dir.y, aim.dir.x);
+    }
+  }
+  $('btn-undo').classList.toggle('hidden', !(ads.available && canAim() && game.preShot && !game.mulliganUsed));
   const bar = $('power');
   bar.classList.toggle('hidden', !show);
   $('power-fill').style.width = `${Math.round(aim.power * 100)}%`;
@@ -485,6 +851,7 @@ function updateAimVisual() {
 }
 
 const _pc = new THREE.Color();
+const _white = new THREE.Color(0xffffff);
 function powerColor(p) {
   // green -> yellow -> red
   if (p < 0.5) return _pc.setRGB(0.4 + p * 1.2, 1, 0.35, THREE.SRGBColorSpace);
@@ -495,7 +862,7 @@ function powerColor(p) {
 // HUD + screens
 
 function updateHud() {
-  $('hud-hole').textContent = `HOLE ${game.holeIndex + 1}/${LEVELS.length}`;
+  $('hud-hole').textContent = course.daily ? `DAILY #${course.daily.number}` : `HOLE ${holeNo(game.holeIndex)}`;
   $('hud-par').textContent = `PAR ${LEVELS[game.holeIndex].par}`;
   $('hud-strokes').textContent = `SHOTS ${game.strokes}`;
 }
@@ -515,7 +882,7 @@ function hideBanner() {
   $('banner').classList.add('hidden');
 }
 function setHint(on) {
-  $('hint').classList.toggle('hidden', !on || game.holeIndex > 1);
+  $('hint').classList.toggle('hidden', !on || course.id !== 'front' || game.holeIndex > 1);
 }
 
 function hideScreens() {
@@ -526,7 +893,7 @@ function showScorecard(final, isBest) {
   const rows = LEVELS.map((l, i) => {
     const s = game.scores[i];
     const cls = s == null ? '' : s < l.par ? 'under' : s === l.par ? 'even' : 'over';
-    return `<tr><td>${i + 1}</td><td>${l.par}</td><td class="${cls}">${s ?? '-'}</td></tr>`;
+    return `<tr><td>${holeNo(i)}</td><td>${l.par}</td><td class="${cls}">${s ?? '-'}</td></tr>`;
   }).join('');
   const played = LEVELS.map((l, i) => (game.scores[i] != null ? l.par : 0)).reduce((a, b) => a + b, 0);
   const total = game.scores.reduce((a, b) => a + (b || 0), 0);
@@ -536,7 +903,7 @@ function showScorecard(final, isBest) {
   $('card-summary').textContent = final
     ? `${diff === 0 ? 'EVEN PAR' : diff > 0 ? `+${diff}` : diff} ${isBest ? '· NEW BEST!' : ''}`
     : `${diff === 0 ? 'EVEN' : diff > 0 ? `+${diff}` : diff} SO FAR`;
-  $('card-title').textContent = final ? 'ROUND COMPLETE' : 'SCORECARD';
+  $('card-title').textContent = final ? `${course.name.toUpperCase()} DONE` : 'SCORECARD';
   $('btn-card-close').textContent = final ? 'PLAY AGAIN' : 'BACK';
   $('btn-card-close').dataset.final = final ? '1' : '';
   hideScreens();
@@ -549,23 +916,348 @@ function showTitle() {
   hideScreens();
   hideBanner();
   $('btn-next').classList.add('hidden');
+  $('btn-retry').classList.add('hidden');
+  $('btn-double').classList.add('hidden');
   $('hud').classList.add('hidden');
   $('screen-title').classList.remove('hidden');
-  let best = null;
-  try {
-    best = localStorage.getItem('pg-best');
-  } catch {}
-  $('title-best').textContent = best ? `BEST ROUND: ${best}` : '';
+  refreshTitle();
+  const gift = progress.claimGift(dateKey());
+  if (gift) {
+    setTimeout(() => {
+      toast(`DAILY GIFT ${ICONS.coin}+${gift}`, 2600);
+      sfx.fanfare(true);
+      refreshTitle();
+    }, 600);
+  }
+  showTitleScene();
+}
+
+// The first hole drifts slowly behind the menus.
+function showTitleScene() {
+  game.state = 'title';
+  game.single = null;
+  course = COURSES[0];
+  LEVELS = course.holes;
   loadHole(0);
   const ov = overviewFor(game.course);
   cam.wpp = ov.wpp;
   cam.target.copy(ov.target);
 }
 
+function refreshTitle() {
+  const today = dateKey();
+  const streak = progress.streak(today);
+  $('title-streak').innerHTML = `${ICONS.flame}${streak}`;
+  $('title-coins').innerHTML = `${ICONS.coin}${progress.data.coins}`;
+  const daily = dailyLevel(today);
+  const done = progress.dailyResult(today);
+  const n = daily.daily.number;
+  $('daily-sub').innerHTML =
+    done != null
+      ? `#${n} DONE · ${done} STROKE${done === 1 ? '' : 'S'}<br>NEXT IN ${untilMidnight()}`
+      : `#${n} · PAR ${daily.par}${streak ? '<br>KEEP YOUR STREAK GOING!' : ''}`;
+  $('btn-daily').querySelector('.badge')?.remove();
+  if (done == null) $('btn-daily').insertAdjacentHTML('beforeend', '<span class="badge">NEW</span>');
+  refreshAdButtons();
+  const awardsDone = AWARDS.filter((a) => progress.hasAward(a.id)).length;
+  $('btn-awards').innerHTML = `AWARDS <small>${awardsDone}/${AWARDS.length}</small>`;
+  const all = COURSES.reduce((a, c) => a + c.holes.length * 3, 0);
+  const open = COURSES.filter(isUnlocked).length;
+  $('courses-sub').innerHTML = `${ICONS.star}${totalStars()}/${all} · ${open}/${COURSES.length} OPEN`;
+}
+
+// Ad-dependent buttons appear only once an ad provider is ready.
+function refreshAdButtons() {
+  const today = dateKey();
+  const save = ads.available && progress.streakSavable(today);
+  $('btn-save-streak').classList.toggle('hidden', !save);
+  if (save) $('btn-save-streak').innerHTML = `${ICONS.play} SAVE YOUR ${ICONS.flame}${progress.data.daily.streak} STREAK`;
+  $('btn-privacy').classList.toggle('hidden', !ads.privacyRequired);
+}
+
+function renderCourses() {
+  const stars = totalStars();
+  $('courses-stars').innerHTML = `${ICONS.star}${stars} STARS`;
+  const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
+  $('course-list').innerHTML = COURSES.map((c, ci) => {
+    const theme = themeFor(c.theme);
+    const pal = { grassA: 0x6cc24a, wallSide: 0xd98b4e, ...theme.palette };
+    const par = c.holes.reduce((a, l) => a + l.par, 0);
+    const got = progress.courseStars(c.id, c.holes);
+    const best = progress.data.rounds[c.id];
+    const open = stars >= (c.unlock || 0);
+    const pips = [1, 2, 3, 4].map((i) => `<i class="${i <= c.difficulty ? 'on' : ''}"></i>`).join('');
+    return `<button class="course-card${open ? '' : ' locked'}" data-ci="${ci}"
+      style="--c1:${hex(pal.grassA)};--c2:${hex(pal.wallSide)};--c3:${hex(theme.sky)}">
+      <span class="cc-swatch"></span>
+      <span class="cc-body">
+        <span class="cc-head"><span class="cc-name">${c.name.toUpperCase()}</span>
+          <span class="cc-diff d${c.difficulty}"><span class="pips">${pips}</span>${DIFFICULTY[c.difficulty]}</span></span>
+        <span class="cc-concept">${c.concept}</span>
+        <span class="cc-meta">${
+          open
+            ? `${c.holes.length} HOLES · PAR ${par} · ${ICONS.star}${got}/${c.holes.length * 3}${best ? ` · BEST ${best}` : ''}`
+            : `${ICONS.lock} COLLECT ${ICONS.star}${c.unlock} TO UNLOCK (${c.unlock - stars} MORE)`
+        }</span>
+      </span>
+    </button>`;
+  }).join('');
+}
+
+$('course-list').addEventListener('click', (e) => {
+  const card = e.target.closest('.course-card');
+  if (!card) return;
+  sfx.unlock();
+  const c = COURSES[Number(card.dataset.ci)];
+  if (!isUnlocked(c)) {
+    sfx.wall(1);
+    toast(`NEED ${c.unlock - totalStars()} MORE ${ICONS.star}<br>3 STARS = UNDER PAR`);
+    return;
+  }
+  sfx.click();
+  showHoles(Number(card.dataset.ci));
+});
+
+// ---------------------------------------------------------------------------
+// Hole list: every hole of a course with a mini-map, par, best and stars.
+
+const thumbs = new Map();
+function holeThumb(c, i) {
+  const key = `${c.id}:${i}`;
+  if (thumbs.has(key)) return thumbs.get(key);
+  const level = c.holes[i];
+  const pal = { ...PALETTE, ...themeFor(c.theme).palette };
+  const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
+  const colorOf = (ch, x, y) => {
+    const g = (x + y) % 2 ? pal.grassA : pal.grassB;
+    return {
+      '~': pal.water, i: pal.iceA, s: pal.sand, ':': pal.plankA, '#': pal.block, G: pal.ghost,
+      '=': pal.slider, '|': pal.slider, o: pal.bumper, '+': pal.spinner, '@': pal.portalIn, '&': pal.portalOut,
+      '>': pal.slopeA, '<': pal.slopeA, '^': pal.slopeA, v: pal.slopeA,
+      '→': pal.boost, '←': pal.boost, '↑': pal.boost, '↓': pal.boost,
+    }[ch] ?? g;
+  };
+  const rows = level.map;
+  const w = Math.max(...rows.map((r) => r.length));
+  const P = 4; // pixels per tile
+  const cv = document.createElement('canvas');
+  cv.width = w * P;
+  cv.height = rows.length * P;
+  const ctx = cv.getContext('2d');
+  rows.forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      if (ch === ' ') return;
+      ctx.fillStyle = hex(colorOf(ch, x, y));
+      ctx.fillRect(x * P, y * P, P, P);
+      if (ch === 'O' || ch === 'S') {
+        ctx.fillStyle = ch === 'O' ? '#1a1426' : '#ffffff';
+        ctx.fillRect(x * P + 1, y * P + 1, P - 2, P - 2);
+      }
+    }),
+  );
+  const url = cv.toDataURL();
+  thumbs.set(key, url);
+  return url;
+}
+
+function showHoles(ci, focus = null) {
+  const c = COURSES[ci];
+  game.courseIndex = ci;
+  game.state = 'title';
+  $('hud').classList.add('hidden');
+  $('holes-title').textContent = c.name.toUpperCase();
+  const par = c.holes.reduce((a, l) => a + l.par, 0);
+  const got = progress.courseStars(c.id, c.holes);
+  const best = progress.data.rounds[c.id];
+  $('holes-meta').innerHTML =
+    `${DIFFICULTY[c.difficulty]} · ${c.concept}<br>${ICONS.star}${got}/${c.holes.length * 3} · PAR ${par}${best ? ` · BEST ${best}` : ''}`;
+  $('hole-grid').innerHTML = c.holes.map((h, i) => {
+    const open = holeOpen(c, i);
+    const b = progress.bestFor(`${c.id}:${i}`);
+    const st = progress.starsForHole(`${c.id}:${i}`, h.par);
+    return `<button class="hole-card${open ? '' : ' locked'}${i === focus ? ' focus' : ''}" data-hole="${i}">
+      <img class="hole-map" src="${holeThumb(c, i)}" alt="">
+      <span class="hole-no">${c.firstHole + i}</span>
+      <span class="hole-name">${h.name.toUpperCase()}</span>
+      <span class="hole-par">PAR ${h.par}${b != null ? ` · BEST ${b}` : ''}</span>
+      <span class="hole-stars">${open ? starIcons(st) : `${ICONS.lock} FINISH #${c.firstHole + i - 1}`}</span>
+    </button>`;
+  }).join('');
+  hideScreens();
+  $('screen-holes').classList.remove('hidden');
+  // Show the course behind the list.
+  course = c;
+  LEVELS = c.holes;
+  loadHole(focus ?? 0);
+  const ov = overviewFor(game.course);
+  cam.wpp = ov.wpp;
+  cam.target.copy(ov.target);
+  $('hole-grid').querySelector('.focus')?.scrollIntoView({ block: 'nearest' });
+}
+
+$('hole-grid').addEventListener('click', (e) => {
+  const card = e.target.closest('.hole-card');
+  if (!card) return;
+  sfx.unlock();
+  const i = Number(card.dataset.hole);
+  const c = COURSES[game.courseIndex];
+  if (!holeOpen(c, i)) {
+    sfx.wall(1);
+    toast(`FINISH HOLE ${c.firstHole + i - 1} FIRST`);
+    return;
+  }
+  sfx.click();
+  newGame(game.courseIndex, i);
+});
+
+// Keep the countdown / date fresh while the title is showing.
+let titleDay = dateKey();
+setInterval(() => {
+  if (game.state !== 'title') return;
+  if (dateKey() !== titleDay) {
+    titleDay = dateKey();
+    showTitle(); // new day: new daily hole and gift
+  } else refreshTitle();
+}, 15000);
+
+let shopTab = 'balls';
+function renderShop() {
+  $('shop-coins').innerHTML = `${ICONS.coin}${progress.data.coins}`;
+  for (const b of document.querySelectorAll('.shop-tab')) b.classList.toggle('active', b.dataset.tab === shopTab);
+  const left = progress.freeCoinsLeft(dateKey());
+  $('btn-free-coins').classList.toggle('hidden', !ads.available);
+  $('btn-free-coins').disabled = left <= 0;
+  $('btn-free-coins').innerHTML = left > 0
+    ? `${ICONS.play} FREE +${FREE_COINS_AD.amount} ${ICONS.coin} <small>(${left} LEFT TODAY)</small>`
+    : 'FREE COINS: BACK TOMORROW';
+  const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
+  if (shopTab === 'clubs') {
+    const eq = progress.data.clubs.equipped;
+    $('shop-grid').innerHTML = CLUBS.map((c) => {
+      const owned = progress.ownsClub(c.id);
+      const label = owned ? (c.id === eq ? 'EQUIPPED' : 'TAP TO USE') : `${ICONS.coin}${c.price}`;
+      const trying = progress.trialClub === c.id;
+      return `<button class="skin club${c.id === eq ? ' equipped' : ''}${owned ? '' : ' locked'}" data-club="${c.id}">
+        <span class="club-icon" style="--head:${hex(c.head)};--grip:${hex(c.grip)}"></span>
+        ${c.name}<br><span class="perk">${c.perk}</span><br><span class="price">${label}</span>
+        ${!owned && ads.available ? `<span class="try" data-try="${c.id}">${trying ? 'TRYING NEXT ROUND' : `${ICONS.play} TRY 1 ROUND`}</span>` : ''}
+      </button>`;
+    }).join('');
+    return;
+  }
+  const cat = shopTab;
+  const eq = progress.equippedItem(cat).id;
+  $('shop-grid').innerHTML = CATALOG[cat].map((it) => {
+    const owned = progress.ownsItem(cat, it.id);
+    const label = owned
+      ? it.id === eq ? 'EQUIPPED' : 'TAP TO USE'
+      : it.award ? `${ICONS.trophy}${awardById(it.award).name}` : `${ICONS.coin}${it.price}`;
+    return `<button class="skin${it.id === eq ? ' equipped' : ''}${owned ? '' : ' locked'}${it.award && !owned ? ' award-item' : ''}" data-cat="${cat}" data-id="${it.id}">
+      ${preview(cat, it, hex)}
+      ${it.name}<br><span class="price">${label}</span></button>`;
+  }).join('');
+}
+
+const CAT_LABEL = { balls: 'BALL', trails: 'TRAIL', flags: 'FLAG', fx: 'CELEBRATION' };
+const PATTERN_CSS = {
+  stripes: (a, b) => `repeating-linear-gradient(${a} 0 6px, ${b} 6px 12px)`,
+  checker: (a, b) => `conic-gradient(${a} 25%, ${b} 0 50%, ${a} 0 75%, ${b} 0) 0 0 / 12px 12px`,
+  split: (a, b) => `linear-gradient(${b} 50%, ${a} 50%)`,
+  rainbow: () => 'linear-gradient(90deg, #ff4f5e, #ffd166, #6cc24a, #5ec8ff, #8f5bff)',
+  disco: () => 'conic-gradient(#ff4fd8, #2affd5, #ffd166, #8f5bff, #ff4fd8)',
+};
+const flagThumbs = new Map();
+function preview(cat, it, hex) {
+  if (cat === 'balls') {
+    const a = hex(it.a), b = hex(it.b);
+    const bg = (PATTERN_CSS[it.pattern] ?? ((x, y) => `linear-gradient(${x} 0 38%, ${y} 38% 62%, ${x} 62%)`))(a, b);
+    return `<span class="ball" style="background:${bg}"></span>`;
+  }
+  if (cat === 'flags') {
+    if (!it.grid) return `<span class="flag-thumb" style="background:${hex(PALETTE.flag)}"></span>`;
+    if (!flagThumbs.has(it.id)) {
+      const c = document.createElement('canvas');
+      c.width = 12;
+      c.height = 8;
+      const g = c.getContext('2d');
+      it.grid.forEach((row, y) => [...row].forEach((ch, x) => {
+        g.fillStyle = hex(it.colors[ch]);
+        g.fillRect(x, y, 1, 1);
+      }));
+      flagThumbs.set(it.id, c.toDataURL());
+    }
+    return `<img class="flag-thumb" src="${flagThumbs.get(it.id)}" alt="">`;
+  }
+  // Trails and celebrations: a row of their particle colours.
+  let colors = it.colors ?? [];
+  if (it.rainbow) colors = RAINBOW;
+  if (it.id === 'match') colors = [progress.equipped().trail ?? 0xffffff];
+  const dots = colors.length
+    ? colors.map((c) => `<i style="background:${hex(c)}"></i>`).join('')
+    : '<i class="none"></i>';
+  return `<span class="swatch ${cat}">${dots}</span>`;
+}
+
+$('shop-grid').addEventListener('click', async (e) => {
+  const btn = e.target.closest('.skin');
+  if (!btn) return;
+  sfx.unlock();
+  const tryId = e.target.closest('[data-try]')?.dataset.try;
+  if (tryId) {
+    if (progress.trialClub === tryId) return;
+    if (await ads.rewarded()) {
+      progress.trialClub = tryId;
+      setClubColors(clubMesh, progress.club());
+      sfx.fanfare(true);
+      toast(`${CLUBS.find((c) => c.id === tryId).name} IS YOURS<br>FOR THE NEXT ROUND`);
+    }
+    renderShop();
+    return;
+  }
+  if (btn.dataset.club) {
+    const c = CLUBS.find((x) => x.id === btn.dataset.club);
+    if (progress.ownsClub(c.id)) {
+      progress.equipClub(c.id);
+      sfx.click();
+    } else if (progress.buyClub(c.id)) {
+      sfx.fanfare(true);
+      toast(`UNLOCKED ${c.name}!`);
+    } else {
+      sfx.wall(1);
+      toast(`NEED ${c.price - progress.data.coins} MORE ${ICONS.coin}`);
+    }
+    setClubColors(clubMesh, progress.club());
+    renderShop();
+    refreshTitle();
+    return;
+  }
+  const { cat, id } = btn.dataset;
+  const it = progress.item(cat, id);
+  if (progress.ownsItem(cat, id)) {
+    progress.equipItem(cat, id);
+    sfx.click();
+  } else if (it.award) {
+    sfx.wall(1);
+    toast(`${ICONS.trophy} EARN IT: ${awardById(it.award).desc}`, 2600);
+  } else if (progress.buyItem(cat, id)) {
+    sfx.fanfare(true);
+    toast(`UNLOCKED ${it.name}!`);
+  } else {
+    sfx.wall(1);
+    toast(`NEED ${it.price - progress.data.coins} MORE ${ICONS.coin}`);
+  }
+  setBallSkin(ballMesh, progress.equipped());
+  game.view?.setFlag(progress.equippedItem('flags'));
+  renderShop();
+  refreshTitle();
+});
+
 function setPaused(p) {
   game.paused = p;
   $('screen-menu').classList.toggle('hidden', !p);
   $('btn-sound').textContent = `SOUND: ${sfx.enabled ? 'ON' : 'OFF'}`;
+  $('btn-reminders').classList.toggle('hidden', !native.canRemind);
+  $('btn-reminders').textContent = `REMINDERS: ${progress.data.reminders.enabled ? 'ON' : 'OFF'}`;
   if (p) cancelAim();
 }
 
@@ -577,7 +1269,120 @@ function bind(id, fn) {
     fn();
   });
 }
-bind('btn-play', newGame);
+bind('btn-daily', startDaily);
+bind('btn-save-streak', async () => {
+  if ((await ads.rewarded()) && progress.saveStreak(dateKey())) {
+    sfx.fanfare(true);
+    toast(`${ICONS.flame} STREAK SAVED!<br>PLAY TODAY'S HOLE TO KEEP IT`, 3000);
+  }
+  refreshTitle();
+});
+bind('btn-double', async () => {
+  const r = game.lastReward;
+  if (!r || !r.coins) return;
+  if (await ads.rewarded()) {
+    progress.addCoins(r.coins);
+    toast(`+${r.coins} ${ICONS.coin} BONUS!`);
+    game.lastReward = null;
+    $('btn-double').classList.add('hidden');
+  }
+});
+bind('btn-daily-double', async () => {
+  if (!game.dailyReward) return;
+  if (await ads.rewarded()) {
+    progress.addCoins(game.dailyReward);
+    $('daily-coins').innerHTML = `${ICONS.coin}+${game.dailyReward * 2}`;
+    toast(`+${game.dailyReward} ${ICONS.coin} BONUS!`);
+    game.dailyReward = 0;
+    $('btn-daily-double').classList.add('hidden');
+  }
+});
+bind('btn-undo', async () => {
+  if (!game.preShot || game.mulliganUsed || !canAim()) return;
+  if (await ads.rewarded()) {
+    const p = game.preShot;
+    game.ball.x = p.x;
+    game.ball.z = p.z;
+    game.strokes = p.strokes;
+    game.mulliganUsed = true;
+    game.preShot = null;
+    updateHud();
+    toast('MULLIGAN! TAKE IT AGAIN');
+  }
+});
+bind('btn-free-coins', async () => {
+  if (progress.freeCoinsLeft(dateKey()) <= 0) return;
+  if (await ads.rewarded()) {
+    const n = progress.claimFreeCoins(dateKey());
+    if (n) {
+      sfx.fanfare(true);
+      toast(`+${n} ${ICONS.coin}`);
+    }
+  }
+  renderShop();
+  refreshTitle();
+});
+bind('btn-privacy', () => ads.showPrivacyOptions());
+for (const tab of document.querySelectorAll('.shop-tab')) {
+  tab.addEventListener('click', () => {
+    shopTab = tab.dataset.tab;
+    sfx.click();
+    renderShop();
+  });
+}
+bind('btn-awards', () => {
+  checkAwards();
+  renderAwards();
+  hideScreens();
+  $('screen-awards').classList.remove('hidden');
+});
+bind('btn-awards-close', showTitle);
+bind('btn-shop', () => {
+  renderShop();
+  hideScreens();
+  $('screen-shop').classList.remove('hidden');
+});
+bind('btn-shop-close', showTitle);
+bind('btn-share', async () => {
+  const r = await native.share(game.shareText);
+  if (r === 'copied') toast('COPIED TO CLIPBOARD');
+});
+bind('btn-remind', async () => {
+  if (await enableReminders()) $('btn-remind').classList.add('hidden');
+});
+bind('btn-daily-done', async () => {
+  await ads.maybeInterstitial('round');
+  showTitle();
+});
+bind('btn-reminders', async () => {
+  if (progress.data.reminders.enabled) {
+    progress.setReminders(false);
+    native.cancelReminder();
+  } else {
+    await enableReminders();
+  }
+  $('btn-reminders').textContent = `REMINDERS: ${progress.data.reminders.enabled ? 'ON' : 'OFF'}`;
+});
+bind('btn-courses', () => {
+  renderCourses();
+  hideScreens();
+  $('screen-courses').classList.remove('hidden');
+});
+bind('btn-courses-close', showTitle);
+bind('btn-round', () => newGame(game.courseIndex));
+bind('btn-holes-close', () => {
+  renderCourses();
+  hideScreens();
+  showTitleScene();
+  $('screen-courses').classList.remove('hidden');
+});
+bind('btn-retry', () => {
+  $('btn-next').classList.add('hidden');
+  $('btn-double').classList.add('hidden');
+  $('btn-retry').classList.add('hidden');
+  hideBanner();
+  startHole(game.single);
+});
 bind('btn-next', nextHole);
 bind('btn-menu', () => setPaused(!game.paused));
 bind('btn-resume', () => setPaused(false));
@@ -596,14 +1401,17 @@ bind('btn-sound', () => {
 });
 bind('btn-quit', () => {
   setPaused(false);
-  showTitle();
+  endTrial();
+  if (game.single != null) showHoles(game.courseIndex, game.single);
+  else showTitle();
 });
 bind('btn-view', () => {
   cam.overview = !cam.overview;
   game.introTimer = 0;
 });
-bind('btn-card-close', () => {
+bind('btn-card-close', async () => {
   if ($('btn-card-close').dataset.final) {
+    await ads.maybeInterstitial('round');
     showTitle();
   } else {
     hideScreens();
@@ -646,7 +1454,23 @@ function update(dt) {
         if (!b.moving) break;
       }
       if (!b.moving) game.acc = 0;
+      if (b.moving && Math.hypot(b.vx, b.vz) > 0.6) {
+        game.trailT = (game.trailT || 0) - dt;
+        if (game.trailT <= 0) {
+          game.trailT = 0.035;
+          spawnTrail(b, co);
+        }
+      }
       handleEvents(events);
+    }
+
+    // Pistons can shove a ball that's sitting still (no stroke counted).
+    if (game.state === 'aim' && co.blocks.length && pushResting(b, co, game.time)) {
+      cancelAim();
+      game.state = 'roll';
+      game.acc = 0;
+      sfx.wall(3);
+      vibrate(15);
     }
 
     if (game.state === 'water') {
@@ -661,7 +1485,7 @@ function update(dt) {
     }
   }
 
-  game.view.update(game.time, dt);
+  game.view.update(game.time, dt, game.state === 'title' ? null : game.ball);
   updateParticles(dt);
 
   // Ball visual.
@@ -689,7 +1513,7 @@ function update(dt) {
     f.position.y += (game.view.cupY + target - f.position.y) * Math.min(1, dt * 10);
   }
 
-  updateAimVisual();
+  updateAimVisual(dt);
 
   // Camera.
   let goalTarget, goalWpp;
@@ -732,15 +1556,51 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && game.state !== 'title' && game.state !== 'done') setPaused(true);
 });
 // Prevent iOS double-tap zoom / scroll bounce.
-document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+// (Menu panels are the exception: they scroll their own lists.)
+document.addEventListener(
+  'touchmove',
+  (e) => {
+    if (!e.target.closest?.('.panel')) e.preventDefault();
+  },
+  { passive: false },
+);
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 // Debug hook for automated tests.
-window.__pixelGolf = { game, shootAt: (dx, dz, p) => { aim.dir.set(dx, dz).normalize(); aim.power = p; takeShot(); }, startHole, newGame };
+window.__pixelGolf = { cam, aim, game, progress, startDaily, showTitle, COURSES, shootAt: (dx, dz, p) => { aim.dir.set(dx, dz).normalize(); aim.power = p; takeShot(); }, startHole, newGame };
 
 showTitle();
 frame();
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+// Android: hardware back button and app backgrounding.
+native.onBack(() => {
+  if (!$('screen-holes').classList.contains('hidden')) {
+    $('btn-holes-close').click();
+  } else if (['screen-shop', 'screen-daily', 'screen-courses', 'screen-awards'].some((id) => !$(id).classList.contains('hidden'))) {
+    showTitle();
+  } else if (!$('screen-card').classList.contains('hidden')) {
+    $('btn-card-close').click();
+  } else if (game.state === 'title') {
+    native.exit();
+  } else {
+    setPaused(!game.paused);
+  }
+});
+if (native.isNative && !storage.getItem(SAVE_KEY)) {
+  native.restore().then((raw) => {
+    if (!raw) return;
+    try {
+      progress.replace(JSON.parse(raw));
+      setBallSkin(ballMesh, progress.equipped());
+      if (game.state === 'title') refreshTitle();
+    } catch {}
+  });
+}
+
+native.onBackground(() => {
+  if (game.state !== 'title' && game.state !== 'done') setPaused(true);
+});
+
+if ('serviceWorker' in navigator && import.meta.env.PROD && !native.isNative) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }

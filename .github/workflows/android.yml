@@ -1,0 +1,128 @@
+name: Android build
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.0.${{ github.run_number }}
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+
+      # The upload key (from secrets) signs both the debug APK and the release
+      # bundle, so test APKs always share one signature and update in place.
+      - name: Prepare signing key
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Build debug APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixel-golf-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      # Signed release bundle for Google Play, built only when signing secrets
+      # exist. It needs the real AdMob ids (admob.json, or repository variables)
+      # and refuses to build with missing or malformed ones rather than ship
+      # test ads.
+      - name: Check AdMob ids for release
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          VAR_APP_ID: ${{ vars.ADMOB_APP_ID }}
+          VAR_REWARDED: ${{ vars.ADMOB_REWARDED }}
+          VAR_INTERSTITIAL: ${{ vars.ADMOB_INTERSTITIAL }}
+        run: |
+          # Effective ids: repository variables override admob.json.
+          app=${VAR_APP_ID:-$(jq -r .appId admob.json)}
+          rew=${VAR_REWARDED:-$(jq -r .rewarded admob.json)}
+          int=${VAR_INTERSTITIAL:-$(jq -r .interstitial admob.json)}
+          ok=1
+          [[ "$app" =~ ^ca-app-pub-[0-9]{16}~[0-9]{10}$ ]] || { echo "::error::AdMob app id missing or malformed (admob.json appId)"; ok=0; }
+          [[ "$rew" =~ ^ca-app-pub-[0-9]{16}/[0-9]{10}$ ]] || { echo "::error::AdMob rewarded ad unit missing or malformed (admob.json rewarded)"; ok=0; }
+          [[ "$int" =~ ^ca-app-pub-[0-9]{16}/[0-9]{10}$ ]] || { echo "::error::AdMob interstitial ad unit missing or malformed (admob.json interstitial)"; ok=0; }
+          [[ "$app" == ca-app-pub-3940256099942544* ]] && { echo "::error::AdMob app id is Google's test id"; ok=0; }
+          [ $ok = 1 ] || exit 1
+          { echo "ADMOB_APP_ID=$app"; echo "VITE_ADMOB_REWARDED=$rew"; echo "VITE_ADMOB_INTERSTITIAL=$int"; } >> "$GITHUB_ENV"
+
+      - name: Rebuild web app with real ad units
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          VITE_RELEASE: '1'
+        run: |
+          npm run build
+          grep -q "$VITE_ADMOB_REWARDED" dist/assets/*.js || { echo "::error::real ad unit missing from bundle"; exit 1; }
+          npx cap sync android
+
+      - name: Build signed release bundle
+        if: env.HAS_KEYSTORE == 'true'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_KEYSTORE == 'true'
+        with:
+          name: pixel-golf-release-aab-${{ env.VERSION_NAME }}
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+
+      - name: Check APK and AAB share the upload key
+        if: env.HAS_KEYSTORE == 'true'
+        run: |
+          # APKs use APK Signature Scheme v2/v3 (minSdk 24), which only apksigner
+          # reads; the AAB is JAR-signed, which keytool reads. Compare both as
+          # lowercase hex without colons.
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          apk=$("$apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk \
+            | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
+          aab=$(keytool -printcert -jarfile android/app/build/outputs/bundle/release/app-release.aab \
+            | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+          echo "::notice title=Signing certificate::debug APK $apk | release AAB $aab"
+          [ -n "$apk" ] && [ "$apk" = "$aab" ] || { echo "::error::debug APK and release AAB are signed with different keys"; exit 1; }
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
