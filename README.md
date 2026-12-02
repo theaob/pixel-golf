@@ -137,6 +137,8 @@ To add a hole, append a map to `FRONT_NINE` or `BACK_NINE` in `src/levels.js` (o
 
 ## Deploying to GitHub Pages
 
-`.github/workflows/deploy.yml` runs the tests, builds the game and publishes `dist/` to GitHub Pages on every push to `main`. You can also start it by hand from the Actions tab.
+`.github/workflows/deploy.yml` runs the tests, builds the game and publishes the site to GitHub Pages on every push to `main`. You can also start it by hand from the Actions tab.
 
-One-time setup: in the repo go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**. The game will then be at `https://<owner>.github.io/pixel-golf/`.
+`scripts/build-site.sh` assembles the site in `_site/`: the landing page from `site/` at the root, the game build at `play/`, and the privacy and terms pages (if present) at the root. To preview it locally: `npm run build && scripts/build-site.sh && npx serve _site`.
+
+One-time setup: in the repo go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**. The game page will then be at `https://<owner>.github.io/pixel-golf/` and the game itself at `https://<owner>.github.io/pixel-golf/play/`.

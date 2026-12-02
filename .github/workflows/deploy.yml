@@ -26,10 +26,11 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: scripts/build-site.sh
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: _site
 
   deploy:
     needs: build
