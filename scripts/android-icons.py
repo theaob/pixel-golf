@@ -207,7 +207,7 @@ for dens, size in {'mdpi': 24, 'hdpi': 36, 'xhdpi': 48, 'xxhdpi': 72, 'xxxhdpi':
     save(sil.resize((size, size), Image.LANCZOS), RES / f'drawable-{dens}' / 'ic_stat_pixelgolf.png')
 
 # ---- Play Store listing icon: 512x512, full bleed (Play applies its own mask).
-save(scale(full(32, ox=-1), 512).convert('RGB'), Path('store/play-icon-512.png'))  # 16 px per unit, art fills the frame
+save(scale(full(32, ox=-1), 512).convert('RGBA'), Path('store/play-icon-512.png'))  # opaque RGBA: Play asks for a 32-bit PNG. 16 px per unit, art fills the frame
 
 # ---- Web: favicon SVG (one rect per run of same-coloured pixels) + PWA PNGs.
 web = full(40)
