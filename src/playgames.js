@@ -8,9 +8,10 @@ import config from '../playgames.json' with { type: 'json' };
 
 const Plugin = registerPlugin('PlayGames');
 
-export function achievementIds(awardIds, cfg = config) {
-  return [...new Set(awardIds)].map((a) => cfg.achievements?.[a]).filter(Boolean);
-}
+// Awards with a fixed count above 1 are incremental achievements in Play
+// Games, so players see progress there. Goals computed at runtime (every star,
+// every course) stay standard so adding holes or courses can't break them.
+export const isIncremental = (award) => typeof award.goal === 'number' && award.goal > 1;
 
 export function leaderboardScores(stats, cfg = config) {
   return Object.entries(cfg.leaderboards || {})
@@ -20,7 +21,8 @@ export function leaderboardScores(stats, cfg = config) {
 
 export function createPlayGames({ isNative, plugin = Plugin, cfg = config }) {
   let player = null; // { playerId, displayName } once signed in
-  const sent = new Set();
+  const unlocked = new Set();
+  const stepsSent = new Map();
 
   async function call(method, args) {
     try {
@@ -49,13 +51,31 @@ export function createPlayGames({ isNative, plugin = Plugin, cfg = config }) {
       return !!player;
     },
 
-    // Safe to call with every earned award: each id is sent once per session.
-    unlock(awardIds) {
+    // entries: [{ award, done, steps }], one per award. `steps` is current
+    // progress for incremental awards and null for standard ones. Safe to call
+    // often: unchanged progress and repeat unlocks aren't sent again.
+    syncAchievements(entries) {
       if (!player) return;
-      for (const id of achievementIds(awardIds, cfg)) {
-        if (sent.has(id)) continue;
-        sent.add(id);
+      const unlock = (id) => {
+        if (unlocked.has(id)) return;
+        unlocked.add(id);
         call('unlockAchievement', { id });
+      };
+      for (const e of entries) {
+        const id = cfg.achievements?.[e.award];
+        if (!id) continue;
+        if (e.steps == null) {
+          if (e.done) unlock(id);
+          continue;
+        }
+        const n = Math.floor(e.steps);
+        if (n < 1 || (stepsSent.get(id) || 0) >= n) continue;
+        stepsSent.set(id, n);
+        // If the achievement was created as standard in Play Console, steps
+        // are refused: unlock it instead once the award is earned.
+        call('setSteps', { id, steps: n }).then((r) => {
+          if (r === null && e.done) unlock(id);
+        });
       }
     },
 
