@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import '@fontsource/press-start-2p/400.css';
 import './style.css';
-import { COURSES } from './levels.js';
+import { COURSES, holeKey } from './levels.js';
 import { parseLevel, heightAt, BALL_R, T, tileAt } from './course.js';
 import { createBall, shoot, stepBall, pushResting, aimRay, rollDistance, DT, MAX_SPEED } from './physics.js';
 import { PixelRenderer } from './renderer.js';
@@ -23,10 +23,10 @@ const isUnlocked = (c) => totalStars() >= (c.unlock || 0);
 const SHARE_URL = 'https://theaob.github.io/pixel-golf/';
 
 const MAX_STROKES = 10;
-let course = COURSES[0]; // the nine being played
+let course = COURSES[0]; // the course being played
 let LEVELS = course.holes;
 const holeNo = (i) => course.firstHole + i;
-const holeId = (i) => `${course.id}:${i}`;
+const holeId = (i) => holeKey(course, i);
 const $ = (id) => document.getElementById(id);
 
 const storage = {
@@ -305,8 +305,9 @@ function newGame(which = 0, single = null) {
   startHole(single ?? 0);
 }
 
-// A hole opens once the one before it has been finished (in any mode).
-const holeOpen = (c, i) => i === 0 || progress.bestFor(`${c.id}:${i - 1}`) != null;
+// A hole opens once the one before it has been finished (in any mode). A hole
+// already finished stays open, even if holes added later now come before it.
+const holeOpen = (c, i) => i === 0 || progress.bestFor(holeKey(c, i - 1)) != null || progress.bestFor(holeKey(c, i)) != null;
 
 function resultName(strokes, par) {
   if (strokes === 1) return 'HOLE IN ONE!';
@@ -1073,8 +1074,8 @@ function showHoles(ci, focus = null) {
     `${DIFFICULTY[c.difficulty]} · ${c.concept}<br>${ICONS.star}${got}/${c.holes.length * 3} · PAR ${par}${best ? ` · BEST ${best}` : ''}`;
   $('hole-grid').innerHTML = c.holes.map((h, i) => {
     const open = holeOpen(c, i);
-    const b = progress.bestFor(`${c.id}:${i}`);
-    const st = progress.starsForHole(`${c.id}:${i}`, h.par);
+    const b = progress.bestFor(holeKey(c, i));
+    const st = progress.starsForHole(holeKey(c, i), h.par);
     return `<button class="hole-card${open ? '' : ' locked'}${i === focus ? ' focus' : ''}" data-hole="${i}">
       <img class="hole-map" src="${holeThumb(c, i)}" alt="">
       <span class="hole-no">${c.firstHole + i}</span>

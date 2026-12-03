@@ -1,6 +1,6 @@
 # Pixel Golf
 
-A 66-hole mobile mini golf game across 10 themed courses with a low-res pixel-art look and cel shading, built with Three.js and Vite.
+A 120-hole mobile mini golf game across 10 themed courses with a low-res pixel-art look and cel shading, built with Three.js and Vite.
 
 ## Play
 
@@ -17,8 +17,8 @@ npm test         # headless check: every hole parses and a bot can sink each one
 
 | Course | Difficulty | Concept | Unlock |
 | --- | --- | --- | --- |
-| Front Nine | Easy | The basics | open |
-| Back Nine | Medium | Ramps, islands, pinball | open |
+| Meadow Greens | Easy | The basics | open |
+| Meadow Hills | Medium | Ramps, islands, pinball | open |
 | Candy Land | Easy | Bouncy walls (`wallE`): bank shots | 6 ★ |
 | Frost Peak | Medium | Ice (`i`) is nearly frictionless | 12 ★ |
 | Desert Canyon | Medium | Boost pads (`→←↑↓`) launch the ball | 24 ★ |
@@ -47,7 +47,7 @@ The Pro Shop sells five kinds of items: **balls** (including patterned ones), **
 - **Daily Hole:** a new procedurally generated hole every day (`src/daily.js`), the same for everyone on that date. Your first finish of the day counts; replays are for fun. `npm test` plays 45 days of generated holes with the bot, and `node tests/daily.test.js 365` checks a full year.
 - **Streak:** finishing the daily hole on consecutive days grows a 🔥 streak that boosts the coin reward.
 - **Daily gift:** coins for opening the game each day, growing for consecutive days.
-- **Stars:** every hole awards 1–3 stars (finish / par / under par). Each nine has 27 to collect, and new stars pay a bonus.
+- **Stars:** every hole awards 1–3 stars (finish / par / under par). Each course has 12 holes and 36 stars to collect, and new stars pay a bonus.
 - **Ball shop:** spend coins on ball skins with coloured trails.
 - **Share:** a spoiler-free result for the daily hole (system share sheet on Android, clipboard on desktop).
 - **Reminders (Android):** opt-in local notification the next day, at about the time you played, mentioning your streak. Toggle it in the pause menu.
@@ -119,7 +119,8 @@ The same upload key also signs the **debug APK**, so every test build installs o
 
 | File | Purpose |
 | --- | --- |
-| `src/levels.js` | The 18 holes (two nines) as ASCII tile maps (legend at top of file) |
+| `src/levels.js` | The original holes as ASCII tile maps (legend at top of file), assembled into 12-hole courses with stable save slots |
+| `src/holes-extra.js` | Holes added when every course grew to 12 |
 | `src/native.js` | Android hooks via Capacitor (haptics, back button, app pause, reminders, share, save backup); web fallbacks |
 | `src/daily.js` | Daily hole generator (seeded by date) and connectivity check |
 | `src/progress.js` | Coins, stars, streaks, gift, cosmetics, clubs, awards, settings |
@@ -133,7 +134,7 @@ The same upload key also signs the **debug APK**, so every test build installs o
 | `src/main.js` | Game loop, camera, touch input, HUD and flow |
 | `src/audio.js` | Synthesized chiptune sound effects (WebAudio, no assets) |
 
-To add a hole, append a map to `FRONT_NINE` or `BACK_NINE` in `src/levels.js` (or add a new entry to `COURSES`) and run `npm test`.
+Every course has 12 holes. Holes added after release live in `src/holes-extra.js` and are played before each course's finale, but every hole keeps its own save slot (`slot`, the number in progress ids like `front:3`), so players' stars and bests never move to another hole. Never reorder, remove or insert into the hole lists once they have shipped; only append. `tests/levels.test.js` pins every hole's slot. Run `npm test` after any change.
 
 ## Deploying to GitHub Pages
 

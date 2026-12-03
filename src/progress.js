@@ -53,12 +53,18 @@ export function starsFor(strokes, par, pickedUp = false) {
   return 1;
 }
 
+// Save format version. v2: every course grew to 12 holes, so best rounds
+// from shorter courses moved to `legacyRounds` (hole bests and stars are kept;
+// hole ids are stable save slots, see src/levels.js).
+export const SAVE_VERSION = 2;
+
 function fresh() {
   return {
-    v: 1,
+    v: SAVE_VERSION,
     coins: 0,
     holes: {}, // holeId -> best strokes (only completed holes)
     rounds: {}, // course id -> best round total
+    legacyRounds: {}, // course id -> best round total from before v2 (fewer holes)
     daily: { lastKey: null, streak: 0, best: 0, results: {} },
     gift: { lastKey: null, streak: 0 },
     skins: { owned: ['classic'], equipped: 'classic' },
@@ -80,25 +86,34 @@ function fresh() {
   };
 }
 
+// Fills in fields added since the save was written and upgrades old formats.
+export function loadSave(saved) {
+  const base = fresh();
+  const data = {
+    ...base,
+    ...saved,
+    stats: { ...base.stats, ...saved.stats },
+    cosmetics: { ...base.cosmetics, ...saved.cosmetics },
+  };
+  if ((saved.v ?? 1) < 2) {
+    // Round totals from 9- and 6-hole courses can't be compared with 12-hole rounds.
+    data.legacyRounds = { ...saved.rounds, ...saved.legacyRounds };
+    data.rounds = {};
+  }
+  data.v = SAVE_VERSION;
+  return data;
+}
+
 export function createProgress(storage) {
   let data = fresh();
   try {
     const raw = storage.getItem(SAVE_KEY);
-    if (raw) {
-      const base = fresh();
-      const saved = JSON.parse(raw);
-      data = {
-        ...base,
-        ...saved,
-        stats: { ...base.stats, ...saved.stats },
-        cosmetics: { ...base.cosmetics, ...saved.cosmetics },
-      };
-    }
+    if (raw) data = loadSave(JSON.parse(raw));
     else {
-      // Migrate best rounds saved by earlier versions.
+      // Best rounds saved by the first versions (9-hole courses).
       for (const [id, k] of [['front', 'pg-best-front'], ['front', 'pg-best'], ['back', 'pg-best-back']]) {
         const v = Number(storage.getItem(k));
-        if (v && !data.rounds[id]) data.rounds[id] = v;
+        if (v && !data.legacyRounds[id]) data.legacyRounds[id] = v;
       }
     }
   } catch {}
@@ -119,8 +134,8 @@ export function createProgress(storage) {
       listeners.add(fn);
     },
     replace(raw) {
-      // Used to restore from a native backup copy.
-      data = { ...fresh(), ...raw };
+      // Used to restore from a native backup copy (which may be an older format).
+      data = loadSave(raw);
       persist();
     },
 
@@ -132,8 +147,9 @@ export function createProgress(storage) {
       const b = data.holes[holeId];
       return b == null ? 0 : starsFor(b, par);
     },
+    // `holes` in play order; a hole's progress id uses its save slot.
     courseStars(courseId, holes) {
-      return holes.reduce((a, h, i) => a + api.starsForHole(`${courseId}:${i}`, h.par), 0);
+      return holes.reduce((a, h, i) => a + api.starsForHole(`${courseId}:${h.slot ?? i}`, h.par), 0);
     },
     // Returns { stars, prevStars, coins }.
     recordHole(holeId, strokes, par, pickedUp = false) {
