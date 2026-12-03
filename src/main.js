@@ -12,6 +12,7 @@ import { dailyLevel, dateKey } from './daily.js';
 import { createProgress, SKINS, CLUBS, CATALOG, FREE_COINS_AD, SAVE_KEY } from './progress.js';
 import { AWARDS, awardById } from './unlockables.js';
 import { createAds } from './ads.js';
+import { createPlayGames } from './playgames.js';
 import { ICONS, stars as starIcons } from './icons.js';
 import { themeFor } from './themes.js';
 
@@ -488,6 +489,18 @@ function checkAwards() {
     sfx.fanfare(true);
     toast(`${ICONS.trophy} AWARD: ${a.name}<br><small>${rewardLabel(a)}</small>`, 3000);
   }
+  syncPlayGames();
+}
+
+// ---------------------------------------------------------------------------
+// Google Play Games (Android): mirror awards to achievements, post scores.
+
+const playGames = createPlayGames({ isNative: native.isNative });
+
+function syncPlayGames() {
+  if (!playGames.signedIn) return;
+  playGames.unlock(AWARDS.filter((a) => progress.hasAward(a.id)).map((a) => a.id));
+  playGames.submit({ stars: totalStars(), bestStreak: progress.bestStreak() });
 }
 
 function renderAwards() {
@@ -1338,6 +1351,10 @@ bind('btn-awards', () => {
   $('screen-awards').classList.remove('hidden');
 });
 bind('btn-awards-close', showTitle);
+bind('btn-play-games', async () => {
+  if (!(await playGames.showAchievements())) toast('PLAY GAMES UNAVAILABLE');
+  else syncPlayGames();
+});
 bind('btn-shop', () => {
   renderShop();
   hideScreens();
@@ -1597,6 +1614,10 @@ if (native.isNative && !storage.getItem(SAVE_KEY)) {
     } catch {}
   });
 }
+
+// Automatic sign-in runs at app start; pick up its result (after any native
+// save restore above has had a moment to land) and sync what's already earned.
+if (playGames.available) setTimeout(() => playGames.connect().then(syncPlayGames), 1500);
 
 native.onBackground(() => {
   if (game.state !== 'title' && game.state !== 'done') setPaused(true);

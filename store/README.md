@@ -72,7 +72,16 @@ Data types (mark each **Collected** and **Shared**, processing not ephemeral, co
 | App info and performance | Crash logs, Diagnostics | SDK performance data |
 | Device or other IDs | Device or other IDs | advertising ID, app set ID |
 
-Do **not** declare personal info, financial info, contacts, photos, files, messages or precise location. The app has none of them.
+**Play Games Services** (added with Play Games sign-in, achievements and leaderboards). Per [Google's PGS data collection page](https://developer.android.com/games/pgs/data-collection), the SDK collects the player's game identity (Play Games player ID, gamer name, avatar), unlocked achievements and scores, plus SDK diagnostics, encrypted in transit, and players can delete it from their Play Games profile. Google leaves the mapping to you; the suggested answers are below. Diagnostics are already declared above, so add the **App functionality** purpose to them.
+
+| Category | Data type | Collected / shared | Purpose |
+| --- | --- | --- | --- |
+| Personal info | User IDs | Collected | App functionality |
+| App activity | Other actions (achievements, scores) | Collected | App functionality |
+
+With Play Games added, answer the deletion question with: players can delete their Play Games profile and game data in the Play Games app or their Google Account.
+
+Do **not** declare financial info, contacts, photos, files, messages or precise location. The app has none of them.
 
 ## Requirements the release build already meets
 
