@@ -198,6 +198,9 @@ export function createProgress(storage) {
       return 0;
     },
     // First finish of the day counts; replays return { first: false }.
+    bestStreak() {
+      return data.daily.best;
+    },
     recordDaily(key, strokes, par) {
       if (data.daily.results[key] != null) return { first: false, coins: 0, streak: api.streak(key) };
       const streak = data.daily.lastKey === addDays(key, -1) ? data.daily.streak + 1 : 1;

@@ -107,7 +107,23 @@ The same upload key also signs the **debug APK**, so every test build installs o
 
 `versionCode` is the workflow run number, so every build can be uploaded without editing version numbers.
 
-**Store listing:** [`store/README.md`](store/README.md) has the listing text, icon, feature graphic, screenshots and the answers for Play Console's content rating, data safety and ads forms, plus the console steps.
+### Google Play Games Services
+
+The app uses [Play Games Services v2](https://developer.android.com/games/pgs/android/android-signin): players with a Play Games profile are signed in automatically at launch, earned awards unlock matching Play Games achievements, and total stars and best daily streak go to leaderboards. The Awards screen gets a **PLAY GAMES** button that opens the achievements list. Native code: `PixelGolfApp.java` (initializes the SDK) and `PlayGamesPlugin.java` (Capacitor bridge). Game side: `src/playgames.js`, tested in `tests/playgames.test.js`.
+
+All ids live in [`playgames.json`](playgames.json) and aren't secret:
+
+- `projectId`: the Play Games project id, which is the numeric prefix of the OAuth client id (`918031495705`). It goes into the manifest's `com.google.android.gms.games.APP_ID`.
+- `achievements`: one slot per award id in `src/unlockables.js`. Paste the Play Console achievement id (`CgkI…`) next to each award. Empty slots are skipped.
+- `leaderboards`: `stars` (total stars, higher is better) and `bestStreak` (longest daily streak). Empty slots are skipped.
+
+Play Console setup (Grow users → Play Games Services → Setup and management → Configuration):
+
+1. **Credentials:** add an Android credential for package `com.onurbaykal.pixelgolf` with the **upload key** SHA-1 (CI's debug APKs and the AAB are signed with it), and a second one with the **app signing key** SHA-1 from *Test and release → App integrity* (copies installed from Google Play). Without a credential matching the installed copy's signature, sign-in fails silently.
+2. **Achievements / Leaderboards:** create them, then copy their ids into `playgames.json`. The awards' names and descriptions in `src/unlockables.js` work as achievement text.
+3. **Testers:** until the configuration is published, only accounts listed under *Testers* can sign in.
+
+(store/README.md) has the listing text, icon, feature graphic, screenshots and the answers for Play Console's content rating, data safety and ads forms, plus the console steps.
 
 ## How the look works
 
