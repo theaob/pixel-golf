@@ -12,3 +12,69 @@ assert.equal(shouldShowInterstitial({ ...base, lastRewarded: now - 10_000 }, 'ro
 assert.equal(shouldShowInterstitial({ ...base, holesSinceInterstitial: 2 }, 'hole', now), false);
 assert.equal(shouldShowInterstitial({ ...base, holesSinceInterstitial: 2 }, 'round', now), true);
 console.log('ads pacing: ok');
+
+// Native flow against a fake AdMob plugin: failed loads are retried, a failed
+// start-up is retried on the next ad request, and errors are reported.
+import { createAds, RETRY_MS } from '../src/ads.js';
+
+function fakeAdmob({ startFails = 0, loadFails = 0 } = {}) {
+  const calls = { init: 0, rewardLoads: 0, interLoads: 0 };
+  const err = (code) => Object.assign(new Error('No fill.'), { code: String(code) });
+  return {
+    calls,
+    async initialize() {
+      calls.init += 1;
+      if (startFails-- > 0) throw err('NETWORK');
+    },
+    addListener() {},
+    async requestConsentInfo() {
+      return { status: 'OBTAINED', canRequestAds: true, privacyOptionsRequirementStatus: 'NOT_REQUIRED' };
+    },
+    async prepareRewardVideoAd() {
+      calls.rewardLoads += 1;
+      if (loadFails-- > 0) throw err(3);
+    },
+    async prepareInterstitial() {
+      calls.interLoads += 1;
+    },
+    async showRewardVideoAd() {
+      return { type: 'coins', amount: 1 };
+    },
+    async showInterstitial() {},
+  };
+}
+const progress = { data: { adsRemoved: false, stats: { holes: 50 } } };
+const quiet = () => {};
+
+{
+  // First rewarded load fails with no fill: retry is scheduled with backoff.
+  const timers = [];
+  const admob = fakeAdmob({ loadFails: 1 });
+  const ads = createAds({ isNative: true, progress, admob, log: quiet, setTimer: (fn, ms) => timers.push({ fn, ms }) });
+  await ads.init();
+  assert.equal(ads.lastError, '3');
+  assert.equal(timers.length, 1);
+  assert.equal(timers[0].ms, RETRY_MS[0]);
+  await timers[0].fn();
+  assert.equal(admob.calls.rewardLoads, 2);
+  assert.equal(ads.lastError, null);
+  assert.equal(await ads.rewarded(), true);
+}
+{
+  // A failed start-up (offline at launch) is retried when the player asks for an ad.
+  const admob = fakeAdmob({ startFails: 1 });
+  const ads = createAds({ isNative: true, progress, admob, log: quiet, setTimer: () => {} });
+  await ads.init();
+  assert.equal(ads.lastError, 'NETWORK');
+  assert.equal(await ads.rewarded(), true);
+  assert.equal(admob.calls.init, 2);
+}
+{
+  // Persistent no fill: rewarded() says false and why.
+  const admob = fakeAdmob({ loadFails: 99 });
+  const ads = createAds({ isNative: true, progress, admob, log: quiet, setTimer: () => {} });
+  await ads.init();
+  assert.equal(await ads.rewarded(), false);
+  assert.equal(ads.lastError, '3');
+}
+console.log('ads loading: ok');

@@ -967,6 +967,15 @@ function refreshTitle() {
   $('courses-sub').innerHTML = `${ICONS.star}${totalStars()}/${all} · ${open}/${COURSES.length} OPEN`;
 }
 
+// Plays a rewarded ad; says so when none could be shown, instead of the
+// button silently doing nothing. Resolves true if the reward was earned.
+async function watchAd() {
+  if (await ads.rewarded()) return true;
+  const code = ads.lastError;
+  if (code) toast(`NO AD RIGHT NOW<br><small>TRY AGAIN SOON (${code === 'consent' ? 'PRIVACY' : `CODE ${code}`})</small>`, 2600);
+  return false;
+}
+
 // Ad-dependent buttons appear only once an ad provider is ready.
 function refreshAdButtons() {
   const today = dateKey();
@@ -1206,7 +1215,7 @@ $('shop-grid').addEventListener('click', async (e) => {
   const tryId = e.target.closest('[data-try]')?.dataset.try;
   if (tryId) {
     if (progress.trialClub === tryId) return;
-    if (await ads.rewarded()) {
+    if (await watchAd()) {
       progress.trialClub = tryId;
       setClubColors(clubMesh, progress.club());
       sfx.fanfare(true);
@@ -1272,7 +1281,7 @@ function bind(id, fn) {
 }
 bind('btn-daily', startDaily);
 bind('btn-save-streak', async () => {
-  if ((await ads.rewarded()) && progress.saveStreak(dateKey())) {
+  if ((await watchAd()) && progress.saveStreak(dateKey())) {
     sfx.fanfare(true);
     toast(`${ICONS.flame} STREAK SAVED!<br>PLAY TODAY'S HOLE TO KEEP IT`, 3000);
   }
@@ -1281,7 +1290,7 @@ bind('btn-save-streak', async () => {
 bind('btn-double', async () => {
   const r = game.lastReward;
   if (!r || !r.coins) return;
-  if (await ads.rewarded()) {
+  if (await watchAd()) {
     progress.addCoins(r.coins);
     toast(`+${r.coins} ${ICONS.coin} BONUS!`);
     game.lastReward = null;
@@ -1290,7 +1299,7 @@ bind('btn-double', async () => {
 });
 bind('btn-daily-double', async () => {
   if (!game.dailyReward) return;
-  if (await ads.rewarded()) {
+  if (await watchAd()) {
     progress.addCoins(game.dailyReward);
     $('daily-coins').innerHTML = `${ICONS.coin}+${game.dailyReward * 2}`;
     toast(`+${game.dailyReward} ${ICONS.coin} BONUS!`);
@@ -1300,7 +1309,7 @@ bind('btn-daily-double', async () => {
 });
 bind('btn-undo', async () => {
   if (!game.preShot || game.mulliganUsed || !canAim()) return;
-  if (await ads.rewarded()) {
+  if (await watchAd()) {
     const p = game.preShot;
     game.ball.x = p.x;
     game.ball.z = p.z;
@@ -1313,7 +1322,7 @@ bind('btn-undo', async () => {
 });
 bind('btn-free-coins', async () => {
   if (progress.freeCoinsLeft(dateKey()) <= 0) return;
-  if (await ads.rewarded()) {
+  if (await watchAd()) {
     const n = progress.claimFreeCoins(dateKey());
     if (n) {
       sfx.fanfare(true);

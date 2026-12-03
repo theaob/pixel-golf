@@ -36,10 +36,37 @@ export function shouldShowInterstitial(s, reason, now) {
   return true;
 }
 
-export function createAds({ isNative, progress, mock = false, now = () => Date.now() }) {
+// Retry delays after a failed ad load (no fill, offline...), in ms. The last
+// one repeats. Without retries one failed load at launch meant no ads at all
+// until the app was restarted.
+export const RETRY_MS = [30_000, 60_000, 120_000, 300_000];
+
+// Short label for an ad error, for logs and the "no ad" toast.
+export function adErrorCode(e) {
+  if (e == null) return null;
+  return String(e.code ?? e.errorCode ?? e.message ?? e).slice(0, 24);
+}
+
+export function createAds({
+  isNative,
+  progress,
+  mock = false,
+  now = () => Date.now(),
+  admob = AdMob,
+  setTimer = (fn, ms) => setTimeout(fn, ms),
+  log = (...a) => console.warn('[ads]', ...a),
+}) {
   const state = {
     ready: { rewarded: false, interstitial: false },
+    loading: { rewarded: null, interstitial: null },
+    retryTimer: { rewarded: null, interstitial: null },
+    failures: { rewarded: 0, interstitial: 0 },
+    initialized: false,
+    initializing: null,
     canRequest: false,
+    errors: { rewarded: null, interstitial: null }, // last load error per kind
+    startError: null,
+    showError: null,
     lastInterstitial: null,
     lastRewarded: null,
     holesSinceInterstitial: 0,
@@ -47,15 +74,73 @@ export function createAds({ isNative, progress, mock = false, now = () => Date.n
   };
   const provider = isNative ? 'admob' : mock ? 'mock' : null;
 
-  async function preload(kind) {
-    if (provider !== 'admob' || !state.canRequest) return;
+  function scheduleRetry(kind) {
+    if (state.retryTimer[kind]) return;
+    const ms = RETRY_MS[Math.min(state.failures[kind] - 1, RETRY_MS.length - 1)];
+    state.retryTimer[kind] = setTimer(() => {
+      state.retryTimer[kind] = null;
+      preload(kind);
+    }, ms);
+  }
+
+  // Loads one ad of `kind`. Concurrent calls share one request; a failure is
+  // logged and retried later with backoff.
+  function preload(kind) {
+    if (provider !== 'admob' || !state.canRequest) return Promise.resolve();
+    if (state.ready[kind]) return Promise.resolve();
+    if (state.loading[kind]) return state.loading[kind];
+    state.loading[kind] = (async () => {
+      try {
+        if (kind === 'rewarded') await admob.prepareRewardVideoAd({ adId: AD_CONFIG.rewarded, isTesting: AD_CONFIG.testing });
+        else await admob.prepareInterstitial({ adId: AD_CONFIG.interstitial, isTesting: AD_CONFIG.testing });
+        state.ready[kind] = true;
+        state.failures[kind] = 0;
+        state.errors[kind] = null;
+      } catch (e) {
+        state.ready[kind] = false;
+        state.failures[kind] += 1;
+        state.errors[kind] = adErrorCode(e);
+        log(`${kind} ad failed to load`, state.errors[kind], e?.message ?? '');
+        scheduleRetry(kind);
+      } finally {
+        state.loading[kind] = null;
+      }
+    })();
+    return state.loading[kind];
+  }
+
+  // AdMob start-up and the consent (UMP) check. Retried on the next ad request
+  // if it failed, e.g. because the phone was offline at launch.
+  async function start() {
+    state.startError = null;
     try {
-      if (kind === 'rewarded') await AdMob.prepareRewardVideoAd({ adId: AD_CONFIG.rewarded, isTesting: AD_CONFIG.testing });
-      else await AdMob.prepareInterstitial({ adId: AD_CONFIG.interstitial, isTesting: AD_CONFIG.testing });
-      state.ready[kind] = true;
-    } catch {
-      state.ready[kind] = false;
+      if (!state.initialized) {
+        await admob.initialize({ initializeForTesting: AD_CONFIG.testing });
+        admob.addListener(RewardAdPluginEvents.Dismissed, () => preload('rewarded'));
+        state.initialized = true;
+      }
+      let info = await admob.requestConsentInfo();
+      if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) {
+        info = await admob.showConsentForm();
+      }
+      state.canRequest = info.canRequestAds ?? info.status !== AdmobConsentStatus.REQUIRED;
+      state.privacyRequired = info.privacyOptionsRequirementStatus === 'REQUIRED';
+      if (!state.canRequest) {
+        state.startError = 'consent';
+        log('consent does not allow ad requests', info.status);
+      }
+    } catch (e) {
+      state.canRequest = false;
+      state.startError = adErrorCode(e);
+      log('AdMob start failed', state.startError, e?.message ?? '');
     }
+    if (state.canRequest) await Promise.all([preload('rewarded'), preload('interstitial')]);
+  }
+
+  function ensureStarted() {
+    if (provider !== 'admob' || state.canRequest) return Promise.resolve();
+    if (!state.initializing) state.initializing = start().finally(() => (state.initializing = null));
+    return state.initializing;
   }
 
   // A full-screen placeholder so ad flows can be tested without an ad network.
@@ -88,49 +173,49 @@ export function createAds({ isNative, progress, mock = false, now = () => Date.n
     get privacyRequired() {
       return state.privacyRequired;
     },
+    // Why the last ad could not load or show (an AdMob error code such as "3"
+    // for no fill, or "consent"), or null.
+    get lastError() {
+      return state.startError ?? state.showError ?? state.errors.rewarded;
+    },
 
     async init() {
       if (provider !== 'admob') {
         state.canRequest = provider === 'mock';
         return;
       }
-      try {
-        await AdMob.initialize({ initializeForTesting: AD_CONFIG.testing });
-        let info = await AdMob.requestConsentInfo();
-        if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) {
-          info = await AdMob.showConsentForm();
-        }
-        state.canRequest = info.canRequestAds ?? info.status !== AdmobConsentStatus.REQUIRED;
-        state.privacyRequired = info.privacyOptionsRequirementStatus === 'REQUIRED';
-        AdMob.addListener(RewardAdPluginEvents.Dismissed, () => preload('rewarded'));
-        await Promise.all([preload('rewarded'), preload('interstitial')]);
-      } catch {
-        state.canRequest = false;
-      }
+      await ensureStarted();
     },
 
     async showPrivacyOptions() {
       if (provider === 'admob') {
         try {
-          await AdMob.showPrivacyOptionsForm();
+          await admob.showPrivacyOptionsForm();
         } catch {}
       }
     },
 
     // Resolves true only if the player earned the reward.
+    // `ads.lastError` then says why not (null if the player closed it early).
     async rewarded() {
-      if (!provider || !state.canRequest) return false;
+      if (!provider) return false;
+      await ensureStarted();
+      if (!state.canRequest) return false;
       let ok = false;
+      state.showError = null;
       if (provider === 'mock') ok = await mockAd('rewarded');
       else {
         if (!state.ready.rewarded) await preload('rewarded');
         if (!state.ready.rewarded) return false;
         state.ready.rewarded = false;
         try {
-          const item = await AdMob.showRewardVideoAd();
+          const item = await admob.showRewardVideoAd();
           ok = !!item;
-        } catch {
+        } catch (e) {
           ok = false;
+          const code = adErrorCode(e);
+          state.showError = code === 'REWARDED_AD_CANCELLED' ? null : code;
+          if (state.showError) log('rewarded ad failed to show', code, e?.message ?? '');
         }
         preload('rewarded');
       }
@@ -143,7 +228,11 @@ export function createAds({ isNative, progress, mock = false, now = () => Date.n
     },
 
     async maybeInterstitial(reason) {
-      if (!provider || !state.canRequest) return false;
+      if (!provider) return false;
+      if (!state.canRequest) {
+        ensureStarted(); // in the background: never block play on it
+        return false;
+      }
       const s = {
         adsRemoved: progress.data.adsRemoved,
         lifetimeHoles: progress.data.stats.holes,
@@ -154,11 +243,16 @@ export function createAds({ isNative, progress, mock = false, now = () => Date.n
       if (!shouldShowInterstitial(s, reason, now())) return false;
       if (provider === 'mock') await mockAd('interstitial');
       else {
-        if (!state.ready.interstitial) return false; // never block play waiting for a load
+        if (!state.ready.interstitial) {
+          preload('interstitial'); // never block play waiting for a load
+          return false;
+        }
         state.ready.interstitial = false;
         try {
-          await AdMob.showInterstitial();
-        } catch {}
+          await admob.showInterstitial();
+        } catch (e) {
+          log('interstitial failed to show', adErrorCode(e), e?.message ?? '');
+        }
         preload('interstitial');
       }
       state.lastInterstitial = now();
