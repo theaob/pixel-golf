@@ -19,6 +19,10 @@
 // `heights` (optional) gives each tile's elevation level as a digit. For a slope
 // tile the digit is the level of its LOW side; its high side is one level up.
 // Edges between tiles whose surfaces do not meet automatically get a wall.
+import {
+  FRONT_EXTRA, BACK_EXTRA, CANDY_EXTRA, FROST_EXTRA, DESERT_EXTRA,
+  SKY_EXTRA, VOLCANO_EXTRA, HAUNTED_EXTRA, SPACE_EXTRA, CLOCKWORK_EXTRA,
+} from './holes-extra.js';
 
 const FRONT_NINE = [
   {
@@ -1207,46 +1211,62 @@ const CLOCKWORK = [
   },
 ];
 
+// Every course has HOLES_PER_COURSE holes. Holes added after release are
+// played before the course's finale, but every hole keeps its own save slot
+// (`slot`, used in progress ids like "front:3"): original holes keep their
+// old index and added holes take the next free ones, so saved stars and bests
+// stay on the hole they were earned on. Never reorder or reuse slots.
+export const HOLES_PER_COURSE = 12;
+
+function assemble(original, added) {
+  const old = original.map((h, i) => ({ ...h, slot: i }));
+  const extra = added.map((h, i) => ({ ...h, slot: original.length + i }));
+  return [...old.slice(0, -1), ...extra, old[old.length - 1]];
+}
+
 // `difficulty` 1-4, `unlock` = total stars needed, `theme` see src/themes.js.
 export const COURSES = [
   {
-    id: 'front', name: 'Front Nine', firstHole: 1, holes: FRONT_NINE,
+    id: 'front', name: 'Meadow Greens', firstHole: 1, holes: assemble(FRONT_NINE, FRONT_EXTRA),
     difficulty: 1, theme: 'meadow', unlock: 0, concept: 'LEARN THE BASICS',
   },
   {
-    id: 'back', name: 'Back Nine', firstHole: 10, holes: BACK_NINE,
+    id: 'back', name: 'Meadow Hills', firstHole: 13, holes: assemble(BACK_NINE, BACK_EXTRA),
     difficulty: 2, theme: 'meadow', unlock: 0, concept: 'RAMPS, ISLANDS AND PINBALL',
   },
   {
-    id: 'candy', name: 'Candy Land', firstHole: 1, holes: CANDY_LAND,
+    id: 'candy', name: 'Candy Land', firstHole: 1, holes: assemble(CANDY_LAND, candy(CANDY_EXTRA)),
     difficulty: 1, theme: 'candy', unlock: 6, concept: 'BOUNCY WALLS: BANK IT!',
   },
   {
-    id: 'frost', name: 'Frost Peak', firstHole: 1, holes: FROST_PEAK,
+    id: 'frost', name: 'Frost Peak', firstHole: 1, holes: assemble(FROST_PEAK, FROST_EXTRA),
     difficulty: 2, theme: 'frost', unlock: 12, concept: 'ICE IS SLIPPERY',
   },
   {
-    id: 'desert', name: 'Desert Canyon', firstHole: 1, holes: DESERT_CANYON,
+    id: 'desert', name: 'Desert Canyon', firstHole: 1, holes: assemble(DESERT_CANYON, DESERT_EXTRA),
     difficulty: 2, theme: 'desert', unlock: 24, concept: 'BOOST PADS LAUNCH YOU',
   },
   {
-    id: 'sky', name: 'Sky Islands', firstHole: 1, holes: SKY_ISLANDS,
+    id: 'sky', name: 'Sky Islands', firstHole: 1, holes: assemble(SKY_ISLANDS, SKY_EXTRA),
     difficulty: 2, theme: 'sky', unlock: 32, concept: 'NO RAILS ON THE BRIDGES',
   },
   {
-    id: 'volcano', name: 'Volcano Isle', firstHole: 1, holes: VOLCANO_ISLE,
+    id: 'volcano', name: 'Volcano Isle', firstHole: 1, holes: assemble(VOLCANO_ISLE, VOLCANO_EXTRA),
     difficulty: 3, theme: 'volcano', unlock: 40, concept: 'DO NOT TOUCH THE LAVA',
   },
   {
-    id: 'haunted', name: 'Haunted Manor', firstHole: 1, holes: HAUNTED_MANOR,
+    id: 'haunted', name: 'Haunted Manor', firstHole: 1, holes: assemble(HAUNTED_MANOR, HAUNTED_EXTRA),
     difficulty: 3, theme: 'haunted', unlock: 48, concept: 'GHOST GATES RISE AND FALL',
   },
   {
-    id: 'space', name: 'Neon Space', firstHole: 1, holes: NEON_SPACE,
+    id: 'space', name: 'Neon Space', firstHole: 1, holes: assemble(NEON_SPACE, SPACE_EXTRA),
     difficulty: 4, theme: 'space', unlock: 56, concept: 'PORTALS BEND SPACE',
   },
   {
-    id: 'clockwork', name: 'Clockwork Works', firstHole: 1, holes: CLOCKWORK,
+    id: 'clockwork', name: 'Clockwork Works', firstHole: 1, holes: assemble(CLOCKWORK, CLOCKWORK_EXTRA),
     difficulty: 4, theme: 'clockwork', unlock: 72, concept: 'MIND THE PISTONS',
   },
 ];
+
+// Progress id of the i-th hole in play order (see `assemble`).
+export const holeKey = (course, i) => `${course.id}:${course.holes[i].slot ?? i}`;

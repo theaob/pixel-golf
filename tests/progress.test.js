@@ -58,11 +58,61 @@ assert.equal(starsFor(10, 3, true), 0);
   assert.equal(p.claimGift('2026-12-04'), 10);
 }
 
-// Migrates best rounds from older versions.
+// Keeps best rounds from the first versions, as 9-hole legacy rounds.
 {
   const s = mem();
   s.setItem('pg-best', '27');
-  assert.equal(createProgress(s).data.rounds.front, 27);
+  const p = createProgress(s);
+  assert.equal(p.data.legacyRounds.front, 27);
+  assert.equal(p.data.rounds.front, undefined);
+}
+
+// A v1 save (9- and 6-hole courses) loads into the 12-hole courses: every
+// hole best, star and course unlock survives; old round bests move aside.
+{
+  const { COURSES, holeKey } = await import('../src/levels.js');
+  const s = mem();
+  const holes = {};
+  const oldCount = (c) => (c.id === 'front' || c.id === 'back' ? 9 : 6);
+  for (const c of COURSES.slice(0, 4)) for (let i = 0; i < oldCount(c); i++) holes[`${c.id}:${i}`] = 2;
+  const v1 = {
+    v: 1, coins: 321, holes, rounds: { front: 24, back: 30 },
+    stats: { holes: 30, rounds: 2, coursesDone: ['front', 'back'] },
+    skins: { owned: ['classic', 'gold'], equipped: 'gold' },
+  };
+  s.setItem(SAVE_KEY, JSON.stringify(v1));
+  const p = createProgress(s);
+  assert.equal(p.data.v, 2);
+  assert.equal(p.data.coins, 321);
+  assert.deepEqual(p.data.rounds, {});
+  assert.deepEqual(p.data.legacyRounds, { front: 24, back: 30 });
+  assert.deepEqual(p.data.holes, holes); // nothing lost or moved
+  assert.equal(p.equipped().id, 'gold');
+  assert.deepEqual(p.data.stats.coursesDone, ['front', 'back']);
+  // Original holes keep their stars (looked up by save slot, not position).
+  const oldHoles = (c) => c.holes.filter((h) => h.slot < oldCount(c));
+  let starsBefore = 0;
+  for (const c of COURSES.slice(0, 4)) {
+    for (const h of oldHoles(c)) starsBefore += p.starsForHole(`${c.id}:${h.slot}`, h.par);
+    assert.equal(p.courseStars(c.id, c.holes), oldHoles(c).reduce((a, h) => a + p.starsForHole(`${c.id}:${h.slot}`, h.par), 0));
+  }
+  const total = COURSES.reduce((a, c) => a + p.courseStars(c.id, c.holes), 0);
+  assert.equal(total, starsBefore);
+  // The finale keeps its old progress although new holes now come before it.
+  const front = COURSES[0];
+  assert.equal(p.bestFor(holeKey(front, front.holes.length - 1)), 2);
+  assert.equal(p.bestFor(holeKey(front, 8)), null); // first new hole: not played yet
+  // A save written by this version is not migrated again.
+  p.recordRound('front', 40, 33);
+  const again = createProgress(s);
+  assert.equal(again.data.rounds.front, 40);
+  assert.equal(again.data.legacyRounds.front, 24);
+  // Native backup restore goes through the same migration.
+  const r = createProgress(mem());
+  r.replace(v1);
+  assert.deepEqual(r.data.rounds, {});
+  assert.equal(r.data.legacyRounds.front, 24);
+  assert.equal(r.data.stats.holes, 30);
 }
 console.log('progress: ok');
 

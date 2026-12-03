@@ -1,7 +1,7 @@
-Pixel Golf is a cosy mini golf game with chunky pixel art, crisp cel shading and 66 hand-made holes. Drag back anywhere on the screen, watch the aim line, and let go to putt.
+Pixel Golf is a cosy mini golf game with chunky pixel art, crisp cel shading and 120 hand-made holes. Drag back anywhere on the screen, watch the aim line, and let go to putt.
 
-⛳ 66 HOLES ON 10 THEMED COURSES
-Start on the Front Nine and work your way to Clockwork Works. Every course brings its own twist:
+⛳ 120 HOLES ON 10 THEMED COURSES
+Start on Meadow Greens and work your way to Clockwork Works. Every course brings its own twist:
 • Candy Land: bouncy walls made for bank shots
 • Frost Peak: ice that barely slows the ball down
 • Desert Canyon: boost pads that launch you across the green
