@@ -104,59 +104,79 @@
       </div>
 
       <div id="screen-courses" class="screen hidden">
-        <div class="panel wide">
-          <h2>COURSES</h2>
-          <p class="shop-coins" id="courses-stars"></p>
-          <div id="course-list"></div>
-          <button id="btn-courses-close" class="btn">BACK</button>
+        <div class="panel pinned wide">
+          <div class="panel-body">
+            <h2>COURSES</h2>
+            <p class="shop-coins" id="courses-stars"></p>
+            <div id="course-list"></div>
+          </div>
+          <div class="panel-foot">
+            <button id="btn-courses-close" class="btn">BACK</button>
+          </div>
         </div>
       </div>
 
       <div id="screen-holes" class="screen hidden">
-        <div class="panel wide">
-          <h2 id="holes-title">COURSE</h2>
-          <p class="holes-meta" id="holes-meta"></p>
-          <button id="btn-round" class="btn big">PLAY FULL ROUND</button>
-          <div id="hole-grid"></div>
-          <button id="btn-holes-close" class="btn ghost">BACK</button>
+        <div class="panel pinned wide">
+          <div class="panel-body">
+            <h2 id="holes-title">COURSE</h2>
+            <p class="holes-meta" id="holes-meta"></p>
+            <button id="btn-round" class="btn big">PLAY FULL ROUND</button>
+            <div id="hole-grid"></div>
+          </div>
+          <div class="panel-foot">
+            <button id="btn-holes-close" class="btn ghost">BACK</button>
+          </div>
         </div>
       </div>
 
       <div id="screen-awards" class="screen hidden">
-        <div class="panel wide">
-          <h2>AWARDS</h2>
-          <p class="shop-coins" id="awards-count"></p>
-          <div id="award-list"></div>
-          <button id="btn-play-games" class="btn hidden">PLAY GAMES</button>
-          <button id="btn-awards-close" class="btn">BACK</button>
+        <div class="panel pinned wide">
+          <div class="panel-body">
+            <h2>AWARDS</h2>
+            <p class="shop-coins" id="awards-count"></p>
+            <div id="award-list"></div>
+            <button id="btn-play-games" class="btn hidden">PLAY GAMES</button>
+          </div>
+          <div class="panel-foot">
+            <button id="btn-awards-close" class="btn">BACK</button>
+          </div>
         </div>
       </div>
 
       <div id="screen-shop" class="screen hidden">
-        <div class="panel">
-          <h2>PRO SHOP</h2>
-          <p class="shop-coins" id="shop-coins"></p>
-          <div class="shop-tabs">
-            <button class="shop-tab active" data-tab="balls">BALLS</button>
-            <button class="shop-tab" data-tab="clubs">CLUBS</button>
-            <button class="shop-tab" data-tab="trails">TRAILS</button>
-            <button class="shop-tab" data-tab="flags">FLAGS</button>
-            <button class="shop-tab" data-tab="fx">PARTY</button>
+        <div class="panel pinned">
+          <div class="panel-body">
+            <h2>PRO SHOP</h2>
+            <p class="shop-coins" id="shop-coins"></p>
+            <div class="shop-tabs">
+              <button class="shop-tab active" data-tab="balls">BALLS</button>
+              <button class="shop-tab" data-tab="clubs">CLUBS</button>
+              <button class="shop-tab" data-tab="trails">TRAILS</button>
+              <button class="shop-tab" data-tab="flags">FLAGS</button>
+              <button class="shop-tab" data-tab="fx">PARTY</button>
+            </div>
+            <button id="btn-free-coins" class="btn ad hidden"></button>
+            <div class="shop-grid" id="shop-grid"></div>
           </div>
-          <button id="btn-free-coins" class="btn ad hidden"></button>
-          <div class="shop-grid" id="shop-grid"></div>
-          <button id="btn-shop-close" class="btn">BACK</button>
+          <div class="panel-foot">
+            <button id="btn-shop-close" class="btn">BACK</button>
+          </div>
         </div>
       </div>
 
       <div id="toast" class="hidden"></div>
 
       <div id="screen-card" class="screen hidden">
-        <div class="panel">
-          <h2 id="card-title">SCORECARD</h2>
-          <table id="card-table"></table>
-          <p id="card-summary"></p>
-          <button id="btn-card-close" class="btn">BACK</button>
+        <div class="panel pinned">
+          <div class="panel-body">
+            <h2 id="card-title">SCORECARD</h2>
+            <table id="card-table"></table>
+            <p id="card-summary"></p>
+          </div>
+          <div class="panel-foot">
+            <button id="btn-card-close" class="btn">BACK</button>
+          </div>
         </div>
       </div>
     </div>
