@@ -370,6 +370,30 @@ h1 span:last-child {
     0 calc(var(--px) * 3) 0 0 rgba(26, 20, 38, 0.5),
     inset 0 calc(-2 * var(--px)) 0 0 #e7d7b3;
 }
+/* Panels with a list: only the body scrolls, BACK stays pinned at the bottom. */
+.panel.pinned {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.panel-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: 20px 20px 12px;
+}
+.panel-foot {
+  flex: none;
+  padding: 0 20px calc(var(--px) * 2 + 4px);
+  border-top: 3px dotted #d8c7a0;
+}
+.panel-foot .btn {
+  margin: 12px 0 10px;
+}
 .panel h2 {
   margin: 4px 0 18px;
   font-size: 16px;
