@@ -7,7 +7,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "test": "node tests/levels.test.js && node tests/progress.test.js && node tests/ads.test.js && node tests/aim.test.js && node tests/cup.test.js && node tests/holes.test.js && node tests/daily.test.js 45 && node tests/playgames.test.js"
+    "test": "node tests/levels.test.js && node tests/progress.test.js && node tests/ads.test.js && node tests/aim.test.js && node tests/cup.test.js && node tests/holes.test.js && node tests/daily.test.js 45 && node tests/playgames.test.js && node tests/slowmo.test.js"
   },
   "dependencies": {
     "@capacitor-community/admob": "8.4.2",
