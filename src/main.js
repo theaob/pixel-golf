@@ -86,10 +86,12 @@ camera.updateMatrixWorld();
 const camRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
 const camUp = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
 
+// Normal play zoom, in world units per game pixel.
+const PLAY_WPP = 0.027;
 const cam = {
   target: new THREE.Vector3(),
-  wpp: 0.027, // world units per game pixel (zoom)
-  playWpp: 0.027,
+  wpp: PLAY_WPP, // world units per game pixel (zoom)
+  playWpp: PLAY_WPP,
   overview: false,
 };
 const MIN_WPP = 0.018;
@@ -813,6 +815,9 @@ function takeShot() {
   sfx.putt(aim.power);
   vibrate(12);
   game.state = 'roll';
+  // Zooming out is for planning: once the shot is away, glide back in to the
+  // normal play zoom so you can follow the ball. Zooming in is kept.
+  if (cam.playWpp > PLAY_WPP) cam.playWpp = PLAY_WPP;
   setHint(false);
   updateHud();
 }
