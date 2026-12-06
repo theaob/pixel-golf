@@ -4,6 +4,7 @@ import './style.css';
 import { COURSES, holeKey } from './levels.js';
 import { parseLevel, heightAt, BALL_R, T, tileAt } from './course.js';
 import { createBall, shoot, stepBall, pushResting, aimRay, rollDistance, DT, MAX_SPEED } from './physics.js';
+import { createSlowmo, slowmoGoal, updateSlowmo, holdSlowmo, resetSlowmo, timeScale, zoomScale } from './slowmo.js';
 import { PixelRenderer } from './renderer.js';
 import { CourseView, createBallMesh, setBallSkin, createClubMesh, setClubColors, PALETTE } from './world.js';
 import { Sfx } from './audio.js';
@@ -95,6 +96,9 @@ const cam = {
   overview: false,
 };
 const MIN_WPP = 0.018;
+const slowmo = createSlowmo();
+const slowmoFx = document.getElementById('slowmo-fx');
+let slowmoFxShown = -1;
 const MAX_WPP = 0.09;
 
 function applyCamera() {
@@ -231,6 +235,7 @@ function loadHole(i) {
     game.view.dispose();
   }
   game.holeIndex = i;
+  resetSlowmo(slowmo);
   game.course = parseLevel(LEVELS[i]);
   const theme = themeFor(course.theme);
   game.theme = theme;
@@ -569,6 +574,7 @@ function handleEvents(events) {
         sfx.sink();
         vibrate([20, 40, 30]);
         game.sinkAnim = 0.001;
+        holdSlowmo(slowmo);
         celebrate(progress.equippedItem('fx'));
         game.strokes = Math.min(game.strokes, MAX_STROKES);
         holeFinished();
@@ -714,7 +720,7 @@ stage.addEventListener('pointermove', (e) => {
     const [a, b] = [...pointers.values()];
     const d = Math.hypot(a.x - b.x, a.y - b.y);
     cam.wpp = THREE.MathUtils.clamp((pinchStart.wpp * pinchStart.d) / Math.max(d, 1), MIN_WPP, MAX_WPP);
-    cam.playWpp = cam.wpp;
+    cam.playWpp = Math.min(cam.wpp / zoomScale(slowmo.k), MAX_WPP);
     return;
   }
   if (aim.active && e.pointerId === aim.id) updateAim(e.clientX, e.clientY);
@@ -738,7 +744,7 @@ stage.addEventListener(
   (e) => {
     e.preventDefault();
     cam.wpp = THREE.MathUtils.clamp(cam.wpp * Math.exp(e.deltaY * 0.001), MIN_WPP, MAX_WPP);
-    cam.playWpp = cam.wpp;
+    cam.playWpp = Math.min(cam.wpp / zoomScale(slowmo.k), MAX_WPP);
   },
   { passive: false },
 );
@@ -1458,10 +1464,23 @@ let lastFrame = performance.now();
 const tmpQ = new THREE.Quaternion();
 const tmpAxis = new THREE.Vector3();
 
-function update(dt) {
+function update(realDt) {
   const co = game.course;
   const b = game.ball;
   const running = !game.paused;
+
+  // Slow motion as the ball closes in on the cup: game time runs slower,
+  // while the camera keeps easing in real time.
+  if (running) {
+    const goal = game.state === 'roll' && !cam.overview ? slowmoGoal(b, co.hole) : 0;
+    updateSlowmo(slowmo, goal, realDt);
+  }
+  const dt = realDt * timeScale(slowmo.k);
+  const fx = Math.round(slowmo.k * 50) / 50;
+  if (slowmoFx && fx !== slowmoFxShown) {
+    slowmoFxShown = fx;
+    slowmoFx.style.opacity = String(fx);
+  }
 
   if (running) {
     game.time += dt;
@@ -1565,8 +1584,14 @@ function update(dt) {
     if (len > 0) toHole.multiplyScalar(Math.min(len * 0.3, 1.5) / len);
     goalTarget = new THREE.Vector3(bx, by - BALL_R, bz).add(toHole);
     goalWpp = cam.playWpp;
+    if (slowmo.k > 0) {
+      // Push in on the ball and the cup together.
+      const mid = new THREE.Vector3((bx + co.hole.x) / 2, by - BALL_R, (bz + co.hole.z) / 2);
+      goalTarget.lerp(mid, slowmo.k);
+      goalWpp *= zoomScale(slowmo.k);
+    }
   }
-  const k = 1 - Math.exp(-dt * 4);
+  const k = 1 - Math.exp(-realDt * (4 + 4 * slowmo.k));
   cam.target.lerp(goalTarget, k);
   if (!pinchStart) cam.wpp += (goalWpp - cam.wpp) * k;
   applyCamera();
