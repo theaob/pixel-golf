@@ -571,8 +571,17 @@ tr.total td {
 }
 .daily-stats span {
   font-size: 16px;
-  display: block;
+  line-height: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
   margin-bottom: 6px;
+}
+.daily-stats span .px-icon {
+  /* Press Start 2P digits sit 1px above the em box centre */
+  position: relative;
+  top: -1px;
 }
 .daily-stats small {
   font-size: 8px;
