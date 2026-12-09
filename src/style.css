@@ -6,7 +6,8 @@
   --red: #ff4f5e;
   --green: #6cc24a;
   --px: 3px; /* chunky UI pixel */
-  --font: 'Press Start 2P', ui-monospace, Menlo, monospace;
+  --font: 'Jersey 10', ui-monospace, Menlo, monospace;
+  --font-display: 'Pixelify Sans', ui-monospace, Menlo, monospace; /* logo and ribbon */
 }
 
 * {
@@ -87,7 +88,7 @@ body {
 .pill {
   background: var(--ink);
   color: var(--paper);
-  font-size: 10px;
+  font-size: 22px;
   line-height: 1;
   padding: 7px 8px 6px;
   box-shadow:
@@ -151,7 +152,7 @@ button {
   width: 100%;
   padding: 14px 16px 16px;
   margin: 14px 0;
-  font-size: 13px;
+  font-size: 30px;
   color: var(--btn-label);
   background: var(--btn-face);
   text-shadow: 0 2px 0 rgba(26, 20, 38, 0.16);
@@ -177,27 +178,11 @@ button {
 }
 .btn.big {
   --btn-label: #2a8a3e;
-  font-size: 16px;
+  font-size: 36px;
   padding: 18px 20px 20px;
 }
 .btn.ghost {
   --btn-label: var(--ink);
-}
-
-/* Small captions above the main title-screen buttons. */
-.menu-caption {
-  margin: 18px 0 -4px;
-  font-size: 9px;
-  line-height: 1;
-  color: var(--paper);
-  text-shadow:
-    2px 0 0 var(--ink),
-    -2px 0 0 var(--ink),
-    0 2px 0 var(--ink),
-    0 -2px 0 var(--ink);
-}
-.title-card h1 + .menu-caption {
-  margin-top: 0;
 }
 
 .end-buttons {
@@ -218,7 +203,7 @@ button {
   min-width: 200px;
 }
 #btn-retry {
-  font-size: 12px;
+  font-size: 27px;
 }
 
 #banner {
@@ -242,12 +227,12 @@ button {
   animation: pop 0.35s steps(5) both;
 }
 .banner-title {
-  font-size: 26px;
+  font-size: 58px;
   color: var(--accent);
   margin-bottom: 14px;
 }
 .banner-sub {
-  font-size: 12px;
+  font-size: 27px;
   line-height: 1.8;
   color: var(--paper);
 }
@@ -271,7 +256,7 @@ button {
   left: 0;
   right: 0;
   text-align: center;
-  font-size: 10px;
+  font-size: 22px;
   line-height: 1.9;
   color: var(--paper);
   text-shadow:
@@ -339,30 +324,61 @@ button {
   text-align: center;
 }
 
+/* Logo: chunky two-tone letters with a thick ink outline and a drop extrusion,
+   like a sticker. The outline is a stack of drop-shadows so it also wraps the golf ball. */
 h1 {
-  margin: 0 0 26px;
+  margin: 0 0 24px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  font-size: clamp(36px, 13vw, 58px);
-  line-height: 1;
+  align-items: center;
   font-weight: normal;
-  color: var(--accent);
-  text-shadow:
-    4px 0 0 var(--ink),
-    -4px 0 0 var(--ink),
-    0 4px 0 var(--ink),
-    0 -4px 0 var(--ink),
-    4px 4px 0 var(--ink),
-    -4px 4px 0 var(--ink),
-    4px -4px 0 var(--ink),
-    -4px -4px 0 var(--ink),
-    0 9px 0 var(--ink),
-    4px 9px 0 var(--ink),
-    -4px 9px 0 var(--ink);
+  line-height: 1;
 }
-h1 > span:last-child {
-  color: var(--paper);
+.logo-word {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(56px, 20vw, 84px);
+  line-height: 0.86;
+  letter-spacing: 0.02em;
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(4px 0 0 var(--ink)) drop-shadow(-4px 0 0 var(--ink)) drop-shadow(0 4px 0 var(--ink))
+    drop-shadow(0 -4px 0 var(--ink)) drop-shadow(0 6px 0 var(--ink)) drop-shadow(3px 5px 0 rgba(26, 20, 38, 0.35));
+}
+.logo-pixel {
+  background-image: linear-gradient(#ffe9a6 0 30%, #ffd166 30% 62%, #f2a93b 62% 100%);
+  transform: rotate(-2deg);
+}
+.logo-golf {
+  background-image: linear-gradient(#ffffff 0 30%, #fff1d2 30% 62%, #e6cc9a 62% 100%);
+  margin-top: 6px;
+  transform: rotate(1deg);
+}
+/* The O in GOLF is a golf ball. */
+.logo-ball {
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  margin: 0 0.04em;
+  vertical-align: -0.04em;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' shape-rendering='crispEdges'><path fill='%231a1426' d='M3 0h4v1H3zM1 1h8v2H1zM0 3h10v4H0zM1 7h8v2H1zM3 9h4v1H3z'/><path fill='%23fffaf0' d='M3 1h4v1H3zM2 2h6v1H2zM1 3h8v4H1zM2 7h6v1H2zM3 8h4v1H3z'/><path fill='%23d9cdb4' d='M7 4h2v3H7zM6 7h2v1H6zM4 8h3v1H4z'/><path fill='%23c9bb9c' d='M4 4h1v1H4zM6 3h1v1H6zM3 6h1v1H3zM5 6h1v1H5z'/></svg>") center / contain no-repeat;
+  image-rendering: pixelated;
+}
+/* Icons in front of button labels, drawn at 3x. */
+.btn-icon {
+  display: inline-block;
+  margin: -6px 10px -4px 0;
+  vertical-align: middle;
+  line-height: 0;
+}
+.btn-icon .px-icon {
+  width: auto;
+  height: 27px;
+}
+.btn-row .btn-icon .px-icon {
+  height: 21px;
 }
 
 /* "The AoB's" ribbon: a small tilted orange banner that overlaps the top of the logo. */
@@ -379,8 +395,10 @@ h1 .ribbon {
 }
 h1 .ribbon-body {
   display: block;
+  font-family: var(--font-display);
   padding: 8px 24px 7px;
-  font-size: clamp(10px, 3.6vw, 14px);
+  font-size: clamp(15px, 5vw, 20px);
+  font-weight: 700;
   line-height: 1;
   color: #fff;
   background: linear-gradient(#f39a4a 0 50%, #e07a2e 50% 100%);
@@ -398,7 +416,7 @@ h1 .ribbon-body {
 .subtitle,
 .course-best,
 .title-foot {
-  font-size: 10px;
+  font-size: 22px;
   line-height: 1.8;
   text-shadow:
     2px 0 0 var(--ink),
@@ -466,7 +484,7 @@ h1 .ribbon-body {
 }
 .panel h2 {
   margin: 4px 0 18px;
-  font-size: 16px;
+  font-size: 36px;
   text-align: center;
   font-weight: normal;
 }
@@ -474,14 +492,14 @@ h1 .ribbon-body {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 10px;
+  font-size: 22px;
   text-align: center;
 }
 th {
   font-weight: normal;
   padding: 0 0 10px;
   opacity: 0.7;
-  font-size: 8px;
+  font-size: 18px;
 }
 td {
   padding: 6px 0 5px;
@@ -502,7 +520,7 @@ tr.total td {
 }
 #card-summary {
   text-align: center;
-  font-size: 12px;
+  font-size: 27px;
   margin: 16px 0 0;
   min-height: 1em;
 }
@@ -526,7 +544,7 @@ tr.total td {
   justify-content: space-between;
 }
 .title-top .pill {
-  font-size: 12px;
+  font-size: 27px;
   padding: 9px 10px 8px;
 }
 
@@ -547,7 +565,7 @@ tr.total td {
 }
 .daily-sub {
   display: block;
-  font-size: 9px;
+  font-size: 21px;
   margin-top: 10px;
   line-height: 1.6;
 }
@@ -557,14 +575,14 @@ tr.total td {
   right: -8px;
   background: var(--accent);
   color: var(--ink);
-  font-size: 9px;
+  font-size: 21px;
   padding: 5px 6px 4px;
   box-shadow: 0 0 0 3px var(--ink);
   animation: blink 1s steps(2) infinite;
 }
 
 .course-stars {
-  font-size: 9px;
+  font-size: 21px;
   margin-left: 6px;
 }
 .course-stars .px-icon {
@@ -584,7 +602,7 @@ tr.total td {
   bottom: calc(env(safe-area-inset-bottom) + 196px);
   background: var(--ink);
   color: var(--accent);
-  font-size: 11px;
+  font-size: 24px;
   line-height: 1.6;
   text-align: center;
   padding: 10px 14px 9px;
@@ -608,19 +626,19 @@ tr.total td {
 
 .daily-name {
   text-align: center;
-  font-size: 10px;
+  font-size: 22px;
   margin: -8px 0 14px;
   opacity: 0.75;
 }
 .daily-score {
   text-align: center;
-  font-size: 22px;
+  font-size: 50px;
   line-height: 1.5;
   margin-bottom: 14px;
 }
 .daily-score small {
   display: block;
-  font-size: 10px;
+  font-size: 22px;
   opacity: 0.7;
 }
 .daily-stats {
@@ -630,7 +648,7 @@ tr.total td {
   margin-bottom: 12px;
 }
 .daily-stats span {
-  font-size: 16px;
+  font-size: 36px;
   line-height: 1;
   display: flex;
   justify-content: center;
@@ -644,12 +662,12 @@ tr.total td {
   top: -1px;
 }
 .daily-stats small {
-  font-size: 8px;
+  font-size: 18px;
   opacity: 0.7;
 }
 .daily-next {
   text-align: center;
-  font-size: 9px;
+  font-size: 21px;
   line-height: 1.7;
   opacity: 0.75;
   margin: 0 0 4px;
@@ -657,7 +675,7 @@ tr.total td {
 
 .shop-coins {
   text-align: center;
-  font-size: 12px;
+  font-size: 27px;
   margin: -6px 0 14px;
 }
 .shop-grid {
@@ -670,7 +688,7 @@ tr.total td {
   background: #f3e6c4;
   color: var(--ink);
   padding: 12px 6px 10px;
-  font-size: 8px;
+  font-size: 18px;
   line-height: 1.6;
   box-shadow: 0 0 0 3px var(--ink);
   margin: 3px;
@@ -737,10 +755,10 @@ tr.total td {
   gap: 6px;
 }
 .cc-name {
-  font-size: 11px;
+  font-size: 24px;
 }
 .cc-diff {
-  font-size: 7px;
+  font-size: 15px;
   white-space: nowrap;
 }
 .cc-diff .pips {
@@ -760,11 +778,11 @@ tr.total td {
 .cc-diff.d3 i.on { background: #e8592f; }
 .cc-diff.d4 i.on { background: #8f5bff; }
 .cc-concept {
-  font-size: 8px;
+  font-size: 18px;
   opacity: 0.75;
 }
 .cc-meta {
-  font-size: 7px;
+  font-size: 15px;
   line-height: 1.7;
 }
 .cc-meta .px-icon {
@@ -788,14 +806,14 @@ tr.total td {
   --btn-face: #e2fff2;
   --btn-bevel: #8fd6b8;
   --btn-label: #12805c;
-  font-size: 11px;
+  font-size: 24px;
 }
 .btn.ad {
   white-space: nowrap;
 }
 .btn.ad small {
   display: block;
-  font-size: 8px;
+  font-size: 18px;
   margin-top: 6px;
 }
 .btn.ad:disabled {
@@ -833,7 +851,7 @@ tr.total td {
 .shop-tab {
   flex: 1;
   font-family: var(--font);
-  font-size: 11px;
+  font-size: 24px;
   padding: 10px 0 8px;
   color: var(--ink);
   background: #e7d7b3;
@@ -844,7 +862,7 @@ tr.total td {
   background: var(--accent);
 }
 .skin .perk {
-  font-size: 7px;
+  font-size: 15px;
   opacity: 0.75;
 }
 .club-icon {
@@ -863,7 +881,7 @@ tr.total td {
   background: #7ef0c4;
   padding: 6px 2px 5px;
   box-shadow: 0 0 0 2px var(--ink);
-  font-size: 7px;
+  font-size: 15px;
 }
 .skin .try .px-icon {
   width: 8px;
@@ -883,13 +901,13 @@ tr.total td {
 .mock-ad-box {
   text-align: center;
   color: var(--paper);
-  font-size: 12px;
+  font-size: 27px;
   line-height: 2;
   padding: 30px;
   box-shadow: 0 0 0 3px var(--paper);
 }
 .mock-ad-t {
-  font-size: 22px;
+  font-size: 50px;
   color: var(--accent);
 }
 
@@ -900,12 +918,12 @@ tr.total td {
 }
 .btn-row .btn {
   flex: 1;
-  font-size: 11px;
+  font-size: 24px;
   padding-left: 4px;
   padding-right: 4px;
 }
 .btn-row .btn small {
-  font-size: 8px;
+  font-size: 18px;
   opacity: 0.7;
 }
 .shop-tabs {
@@ -914,7 +932,7 @@ tr.total td {
 }
 .shop-tab {
   flex: 1 1 28%;
-  font-size: 9px;
+  font-size: 21px;
 }
 .flag-thumb {
   display: block;
@@ -988,10 +1006,10 @@ tr.total td {
   min-width: 0;
 }
 .award-name {
-  font-size: 10px;
+  font-size: 22px;
 }
 .award-desc {
-  font-size: 7px;
+  font-size: 15px;
   opacity: 0.75;
   line-height: 1.5;
 }
@@ -1014,7 +1032,7 @@ tr.total td {
   display: flex;
   justify-content: space-between;
   gap: 6px;
-  font-size: 7px;
+  font-size: 15px;
   line-height: 1.5;
 }
 .award-meta span:last-child {
@@ -1026,14 +1044,14 @@ tr.total td {
   margin: -2px 1px -1px 0;
 }
 #toast small {
-  font-size: 9px;
+  font-size: 21px;
   color: var(--paper);
 }
 
 /* ---------- Hole list ---------- */
 .holes-meta {
   text-align: center;
-  font-size: 8px;
+  font-size: 18px;
   line-height: 1.9;
   margin: -6px 0 4px;
 }
@@ -1083,11 +1101,11 @@ tr.total td {
   left: 4px;
   background: var(--ink);
   color: var(--accent);
-  font-size: 8px;
+  font-size: 18px;
   padding: 3px 4px 2px;
 }
 .hole-name {
-  font-size: 7px;
+  font-size: 15px;
   line-height: 1.4;
   text-align: center;
   min-height: 2.8em;
@@ -1095,11 +1113,11 @@ tr.total td {
   align-items: center;
 }
 .hole-par {
-  font-size: 6px;
+  font-size: 14px;
   opacity: 0.75;
 }
 .hole-stars {
-  font-size: 6px;
+  font-size: 14px;
   min-height: 12px;
 }
 .hole-stars .px-icon {
@@ -1123,7 +1141,7 @@ tr.total td {
 /* ---------- Privacy / terms links ---------- */
 .legal-links {
   text-align: center;
-  font-size: 8px;
+  font-size: 18px;
   margin: 10px 0 12px;
   pointer-events: auto;
 }
