@@ -6,7 +6,7 @@ Everything Play Console asks for when you set up **Pixel Golf** (`com.onurbaykal
 
 | Play Console field | File | Spec |
 | --- | --- | --- |
-| App name (30 chars) | [`listing/en-US/title.txt`](listing/en-US/title.txt) | 21 chars |
+| App name (30 chars) | [`listing/en-US/title.txt`](listing/en-US/title.txt) | 20 chars |
 | Short description (80) | [`listing/en-US/short-description.txt`](listing/en-US/short-description.txt) | 77 chars |
 | Full description (4000) | [`listing/en-US/full-description.txt`](listing/en-US/full-description.txt) | about 1,860 chars |
 | App icon | [`play-icon-512.png`](play-icon-512.png) | 512×512, 32-bit PNG, full bleed (Play rounds the corners) |
@@ -106,7 +106,7 @@ Without it, ads still serve, but AdMob warns about the missing file and some buy
 
 ## Steps in Play Console
 
-1. **Create app:** name *Pixel Golf: Mini Golf*, default language English (United States), Game, Free. Accept the declarations.
+1. **Create app:** name *The AoB's Pixel Golf*, default language English (United States), Game, Free. Accept the declarations.
 2. **Set up your app** (Dashboard): work through *App access* (all functionality available without special access), *Ads*, *Content rating*, *Target audience*, *Data safety*, *Advertising ID*, *Government apps*, *Financial features*, *Health* with the answers above.
 3. **Store settings:** category Sports, tags, contact email, website.
 4. **Main store listing:** paste the three texts, upload the icon, the feature graphic and the 8 phone screenshots.

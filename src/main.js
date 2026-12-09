@@ -435,7 +435,7 @@ function showDailyResult() {
   $('btn-daily-double').innerHTML = `${ICONS.play} WATCH AD: +${game.dailyReward} ${ICONS.coin}`;
   $('daily-next').textContent = `NEXT DAILY HOLE IN ${untilMidnight()}`;
   game.shareText =
-    `Pixel Golf Daily #${n} ⛳\n${level.name} · Par ${level.par}\n` +
+    `The AoB's Pixel Golf Daily #${n} ⛳\n${level.name} · Par ${level.par}\n` +
     `${official} stroke${official === 1 ? '' : 's'} (${resultName(official, level.par).replace('!', '')})` +
     (streak > 1 ? `\n🔥 ${streak}-day streak` : '') +
     `\n${SHARE_URL}`;

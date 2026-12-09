@@ -78,7 +78,7 @@ export const native = {
         notifications: [
           {
             id: REMINDER_ID,
-            title: 'Pixel Golf ⛳',
+            title: "The AoB's Pixel Golf ⛳",
             body,
             schedule: { at, allowWhileIdle: true },
             smallIcon: 'ic_stat_pixelgolf',

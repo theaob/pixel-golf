@@ -330,8 +330,38 @@ h1 {
     4px 9px 0 var(--ink),
     -4px 9px 0 var(--ink);
 }
-h1 span:last-child {
+h1 > span:last-child {
   color: var(--paper);
+}
+
+/* "The AoB's" ribbon: a small tilted orange banner that overlaps the top of the logo. */
+h1 .ribbon {
+  position: relative;
+  z-index: 1;
+  align-self: center;
+  margin-bottom: -6px;
+  transform: rotate(-5deg);
+  text-shadow: none;
+  /* Outline follows the notched shape because the filter runs after the clip-path below. */
+  filter: drop-shadow(3px 0 0 var(--ink)) drop-shadow(-3px 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink))
+    drop-shadow(0 -3px 0 var(--ink)) drop-shadow(0 5px 0 var(--ink));
+}
+h1 .ribbon-body {
+  display: block;
+  padding: 8px 24px 7px;
+  font-size: clamp(10px, 3.6vw, 14px);
+  line-height: 1;
+  color: #fff;
+  background: linear-gradient(#f39a4a 0 50%, #e07a2e 50% 100%);
+  box-shadow: inset 0 -3px 0 #b95a1c;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%, 10px 50%);
+  text-shadow:
+    2px 0 0 var(--ink),
+    -2px 0 0 var(--ink),
+    0 2px 0 var(--ink),
+    0 -2px 0 var(--ink),
+    2px 2px 0 var(--ink),
+    0 3px 0 var(--ink);
 }
 
 .subtitle,
