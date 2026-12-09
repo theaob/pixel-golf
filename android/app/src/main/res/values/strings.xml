@@ -1,6 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Pixel Golf</string>
+    <string name="app_name">The AoB\'s Pixel Golf</string>
+    <!-- Launcher icon label: keep it short. The full game name is app_name. -->
     <string name="title_activity_main">Pixel Golf</string>
     <string name="package_name">com.onurbaykal.pixelgolf</string>
     <string name="custom_url_scheme">com.onurbaykal.pixelgolf</string>

@@ -3,6 +3,27 @@ const svg = (w, h, body, cls = '') =>
   `<svg class="px-icon ${cls}" viewBox="0 0 ${w} ${h}" width="${w * 2}" height="${h * 2}" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
 
 export const ICONS = {
+  calendar: svg(
+    9,
+    9,
+    '<path fill="#1a1426" d="M2 0h1v2H2zM6 0h1v2H6zM0 1h9v1H0zM0 2h1v6H0zM8 2h1v6H8zM0 8h9v1H0z"/>' +
+      '<path fill="#ff4f5e" d="M1 2h7v2H1z"/><path fill="#fff6e0" d="M1 4h7v4H1z"/><path fill="#ff6fa8" d="M3 5h3v2H3z"/>',
+    'calendar',
+  ),
+  flag: svg(
+    9,
+    9,
+    '<path fill="#1a1426" d="M2 0h1v8H2z"/><path fill="#ff4f5e" d="M3 0h3v1H3zM3 1h5v1H3zM3 2h3v1H3z"/>' +
+      '<path fill="#6cc24a" d="M0 8h9v1H0zM0 7h2v1H0zM3 7h6v1H3z"/>',
+    'flag',
+  ),
+  bag: svg(
+    8,
+    9,
+    '<path fill="#1a1426" d="M2 0h4v1H2zM2 1h1v2H2zM5 1h1v2H5zM0 3h8v6H0z"/>' +
+      '<path fill="#ffd166" d="M1 4h6v4H1z"/><path fill="#e0a83a" d="M1 7h6v1H1zM3 5h2v1H3z"/>',
+    'bag',
+  ),
   coin: svg(
     7,
     7,

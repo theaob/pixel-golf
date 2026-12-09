@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>Pixel Golf</title>
+    <title>The AoB's Pixel Golf</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
@@ -55,19 +55,23 @@
           <div class="pill" id="title-coins"></div>
         </div>
         <div class="title-card">
-          <h1><span>PIXEL</span><span>GOLF</span></h1>
+          <h1 class="logo" aria-label="The AoB's Pixel Golf">
+            <span class="ribbon" aria-hidden="true"><span class="ribbon-body">The AoB's</span></span>
+            <span class="logo-word logo-pixel" aria-hidden="true">PIXEL</span>
+            <span class="logo-word logo-golf" aria-hidden="true">G<span class="logo-ball"></span>LF</span>
+          </h1>
           <button id="btn-daily" class="btn big daily">
-            <span class="daily-label">DAILY HOLE</span>
+            <span class="daily-label"><span class="btn-icon" data-icon="calendar"></span>Daily Hole</span>
             <span class="daily-sub" id="daily-sub"></span>
           </button>
           <button id="btn-save-streak" class="btn ad hidden"></button>
           <button id="btn-courses" class="btn big">
-            <span class="daily-label">COURSES</span>
+            <span class="daily-label"><span class="btn-icon" data-icon="flag"></span>Courses</span>
             <span class="daily-sub" id="courses-sub"></span>
           </button>
           <div class="btn-row">
-            <button id="btn-shop" class="btn ghost">PRO SHOP</button>
-            <button id="btn-awards" class="btn ghost">AWARDS</button>
+            <button id="btn-shop" class="btn ghost"><span class="btn-icon" data-icon="bag"></span>Pro Shop</button>
+            <button id="btn-awards" class="btn ghost">Awards</button>
           </div>
         </div>
         <p class="legal-links title-legal"><a href="https://theaob.github.io/pixel-golf/privacy.html" target="_blank" rel="noopener">PRIVACY</a> · <a href="https://theaob.github.io/pixel-golf/terms.html" target="_blank" rel="noopener">TERMS</a></p>

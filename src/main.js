@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import '@fontsource/press-start-2p/400.css';
+import '@fontsource/jersey-10/400.css';
+import '@fontsource/pixelify-sans/700.css';
 import './style.css';
 import { COURSES, holeKey } from './levels.js';
 import { parseLevel, heightAt, BALL_R, T, tileAt } from './course.js';
@@ -30,6 +31,7 @@ let LEVELS = course.holes;
 const holeNo = (i) => course.firstHole + i;
 const holeId = (i) => holeKey(course, i);
 const $ = (id) => document.getElementById(id);
+for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = ICONS[el.dataset.icon] ?? '';
 
 const storage = {
   getItem(k) {
@@ -435,7 +437,7 @@ function showDailyResult() {
   $('btn-daily-double').innerHTML = `${ICONS.play} WATCH AD: +${game.dailyReward} ${ICONS.coin}`;
   $('daily-next').textContent = `NEXT DAILY HOLE IN ${untilMidnight()}`;
   game.shareText =
-    `Pixel Golf Daily #${n} ⛳\n${level.name} · Par ${level.par}\n` +
+    `The AoB's Pixel Golf Daily #${n} ⛳\n${level.name} · Par ${level.par}\n` +
     `${official} stroke${official === 1 ? '' : 's'} (${resultName(official, level.par).replace('!', '')})` +
     (streak > 1 ? `\n🔥 ${streak}-day streak` : '') +
     `\n${SHARE_URL}`;
@@ -985,7 +987,7 @@ function refreshTitle() {
   if (done == null) $('btn-daily').insertAdjacentHTML('beforeend', '<span class="badge">NEW</span>');
   refreshAdButtons();
   const awardsDone = AWARDS.filter((a) => progress.hasAward(a.id)).length;
-  $('btn-awards').innerHTML = `AWARDS <small>${awardsDone}/${AWARDS.length}</small>`;
+  $('btn-awards').innerHTML = `<span class="btn-icon">${ICONS.trophy}</span>Awards <small>${awardsDone}/${AWARDS.length}</small>`;
   const all = COURSES.reduce((a, c) => a + c.holes.length * 3, 0);
   const open = COURSES.filter(isUnlocked).length;
   $('courses-sub').innerHTML = `${ICONS.star}${totalStars()}/${all} · ${open}/${COURSES.length} OPEN`;
