@@ -139,43 +139,65 @@ button {
 }
 
 .btn {
+  /* Chunky cream tile: ink outline with pixel corners, light top edge, deep bottom bevel and a hard drop shadow.
+     Variants only change the custom properties below. */
+  --btn-face: #fff6e0;
+  --btn-bevel: #d9bf8e;
+  --btn-shine: #ffffff;
+  --btn-label: var(--ink);
+  --btn-drop: rgba(26, 20, 38, 0.5);
+  position: relative;
   display: block;
   width: 100%;
-  padding: 14px 16px 12px;
+  padding: 14px 16px 16px;
   margin: 14px 0;
   font-size: 13px;
-  color: var(--ink);
-  background: var(--accent);
+  color: var(--btn-label);
+  background: var(--btn-face);
+  text-shadow: 0 2px 0 rgba(26, 20, 38, 0.16);
   box-shadow:
     0 calc(-1 * var(--px)) 0 0 var(--ink),
     0 var(--px) 0 0 var(--ink),
     calc(-1 * var(--px)) 0 0 0 var(--ink),
     var(--px) 0 0 0 var(--ink),
-    inset 0 calc(-2 * var(--px)) 0 0 #e0a83a,
-    inset 0 var(--px) 0 0 #fff2c4;
+    calc(2 * var(--px)) calc(3 * var(--px)) 0 0 var(--btn-drop),
+    inset 0 calc(-2 * var(--px)) 0 0 var(--btn-bevel),
+    inset 0 var(--px) 0 0 var(--btn-shine);
   pointer-events: auto;
 }
 .btn:active {
-  transform: translateY(2px);
+  transform: translateY(var(--px));
   box-shadow:
     0 calc(-1 * var(--px)) 0 0 var(--ink),
     0 var(--px) 0 0 var(--ink),
     calc(-1 * var(--px)) 0 0 0 var(--ink),
     var(--px) 0 0 0 var(--ink),
-    inset 0 var(--px) 0 0 #e0a83a;
+    var(--px) var(--px) 0 0 var(--btn-drop),
+    inset 0 calc(-1 * var(--px)) 0 0 var(--btn-bevel);
 }
 .btn.big {
+  --btn-label: #2a8a3e;
   font-size: 16px;
-  padding: 18px 20px 16px;
+  padding: 18px 20px 20px;
 }
 .btn.ghost {
-  background: var(--paper);
-  box-shadow:
-    0 calc(-1 * var(--px)) 0 0 var(--ink),
-    0 var(--px) 0 0 var(--ink),
-    calc(-1 * var(--px)) 0 0 0 var(--ink),
-    var(--px) 0 0 0 var(--ink),
-    inset 0 calc(-2 * var(--px)) 0 0 #d8c7a0;
+  --btn-label: var(--ink);
+}
+
+/* Small captions above the main title-screen buttons. */
+.menu-caption {
+  margin: 18px 0 -4px;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--paper);
+  text-shadow:
+    2px 0 0 var(--ink),
+    -2px 0 0 var(--ink),
+    0 2px 0 var(--ink),
+    0 -2px 0 var(--ink);
+}
+.title-card h1 + .menu-caption {
+  margin-top: 0;
 }
 
 .end-buttons {
@@ -300,7 +322,16 @@ button {
 }
 
 #screen-title {
-  background: linear-gradient(rgba(26, 20, 38, 0.15), rgba(26, 20, 38, 0.55));
+  /* Stepped rings instead of a smooth vignette, so the backdrop reads as pixel art. */
+  background:
+    radial-gradient(
+      ellipse 75% 60% at 50% 42%,
+      rgba(26, 20, 38, 0) 0 45%,
+      rgba(26, 20, 38, 0.14) 45% 62%,
+      rgba(26, 20, 38, 0.28) 62% 80%,
+      rgba(26, 20, 38, 0.42) 80% 100%
+    ),
+    linear-gradient(rgba(26, 20, 38, 0.05), rgba(26, 20, 38, 0.35));
 }
 
 .title-card {
@@ -500,17 +531,16 @@ tr.total td {
 }
 
 .btn.daily {
-  background: #ff6fa8;
-  color: var(--ink);
-  box-shadow:
-    0 calc(-1 * var(--px)) 0 0 var(--ink),
-    0 var(--px) 0 0 var(--ink),
-    calc(-1 * var(--px)) 0 0 0 var(--ink),
-    var(--px) 0 0 0 var(--ink),
-    inset 0 calc(-2 * var(--px)) 0 0 #d94a86,
-    inset 0 var(--px) 0 0 #ffc2dc;
-  position: relative;
+  --btn-label: #e0336f;
   margin-bottom: 22px;
+}
+#btn-courses {
+  --btn-label: #2b67d1;
+}
+.btn.daily .daily-sub,
+#btn-courses .daily-sub {
+  color: var(--ink);
+  opacity: 0.8;
 }
 .daily-label {
   display: block;
@@ -755,14 +785,9 @@ tr.total td {
 
 /* ---------- Clubs, ads ---------- */
 .btn.ad {
-  background: #7ef0c4;
-  box-shadow:
-    0 calc(-1 * var(--px)) 0 0 var(--ink),
-    0 var(--px) 0 0 var(--ink),
-    calc(-1 * var(--px)) 0 0 0 var(--ink),
-    var(--px) 0 0 0 var(--ink),
-    inset 0 calc(-2 * var(--px)) 0 0 #2fb38a,
-    inset 0 var(--px) 0 0 #d4fff0;
+  --btn-face: #e2fff2;
+  --btn-bevel: #8fd6b8;
+  --btn-label: #12805c;
   font-size: 11px;
 }
 .btn.ad {
@@ -1116,4 +1141,7 @@ tr.total td {
   bottom: calc(env(safe-area-inset-bottom) + 10px);
   color: var(--paper);
   text-shadow: 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 2px 0 var(--ink), 0 -2px 0 var(--ink);
+}
+.daily-sub .px-icon {
+  margin: -4px 6px -2px 0;
 }
