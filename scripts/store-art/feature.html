@@ -2,11 +2,11 @@
 body { width:1024px; height:500px; overflow:hidden; position:relative; background:#bfe6f7; }
 .bg { position:absolute; inset:0; background:url(out/feature-bg.png) center/1024px 500px; image-rendering:pixelated; }
 .shade { position:absolute; inset:0; background:linear-gradient(90deg, rgba(22,44,92,.6) 0%, rgba(22,44,92,.3) 40%, rgba(22,44,92,0) 58%); }
-.left { position:absolute; left:64px; top:0; bottom:0; display:flex; flex-direction:column; justify-content:center; gap:44px; }
-.logo { --o:6px; --d:13px; --gap:18px; font-size:76px; }
-.tag { --s:4px; color:var(--paper); font-size:20px; line-height:1.8; }
+.left { position:absolute; left:64px; top:0; bottom:0; display:flex; flex-direction:column; justify-content:center; gap:28px; }
+.logo-img { display:block; width:380px; height:auto; }
+.tag { --s:4px; color:var(--paper); font-size:46px; line-height:1; letter-spacing:0.02em; }
 .tag b { color: var(--accent); font-weight:normal; }
 </style></head><body><div class="bg"></div><div class="shade"></div>
-<div class="left"><div class="logo"><span>PIXEL</span><span>GOLF</span></div>
-<div class="tag outline"><b>66</b> HOLES · <b>10</b> COURSES<br>A NEW HOLE EVERY DAY</div></div>
+<div class="left"><img class="logo-img" src="out/logo.png" alt="The AoB's Pixel Golf">
+<div class="tag outline"><b>120</b> HOLES · <b>10</b> COURSES<br>A NEW HOLE EVERY DAY</div></div>
 </body></html>
