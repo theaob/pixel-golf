@@ -3,14 +3,18 @@
 //   npm run build && npx vite preview --port 4173 &
 //   npm i --no-save playwright && npx playwright install chromium   (once)
 //   node scripts/store-art/capture.mjs
+//   (set CHROMIUM_PATH=/path/to/chromium if Playwright can't find its own browser)
 //
 // It seeds a mid-game save (most courses played, a 6-day streak), opens each
 // screen or hole in a 360x640 phone viewport at 3x (1080x1920), draws the aim
 // line toward the cup, then frames each shot under a caption (frame.html) and
-// builds the 1024x500 feature graphic (feature.html).
+// builds the 1024x500 feature graphic (feature.html) around the game's own logo.
+// It also writes the landing page shots in site/shots/ (390x780 WebP).
+// Run it again after any UI change so the store and site match the game.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { COURSES } from '../../src/levels.js';
 
@@ -66,7 +70,7 @@ const HOLES = {
 };
 
 const SHOTS = [
-  ['01-putt', 'play-front', '#2b6a4f', '<b>66 HOLES</b> OF<br>PIXEL MINI GOLF'],
+  ['01-putt', 'play-front', '#2b6a4f', '<b>120 HOLES</b> OF<br>PIXEL MINI GOLF'],
   ['02-courses', 'courses', '#e0a030', '<b>10</b> THEMED<br>COURSES'],
   ['03-bank', 'play-candy', '#e86a9e', 'BANK SHOTS OFF<br><b>BOUNCY WALLS</b>'],
   ['04-daily', 'title', '#2b6a4f', 'A NEW <b>DAILY HOLE</b><br>EVERY DAY'],
@@ -76,7 +80,7 @@ const SHOTS = [
   ['08-shop', 'shop', '#b8583a', 'UNLOCK BALLS,<br><b>CLUBS</b> AND TRAILS'],
 ];
 
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
 // ---- raw phone captures
 {
@@ -97,6 +101,41 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
   for (const [name, spec] of Object.entries(HOLES)) {
     await aimAt(page, spec);
     await shot(`play-${name}`);
+  }
+  await ctx.close();
+}
+
+// ---- the title logo exactly as the game draws it, on a transparent background
+{
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 4 });
+  const page = await ctx.newPage();
+  await page.addInitScript(seed, pars);
+  await page.goto(URL_);
+  await page.waitForTimeout(2500);
+  await page.addStyleTag({ content: 'html,body,#app,.screen{background:transparent!important}canvas{display:none!important}' });
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator('#screen-title h1.logo').screenshot({ path: path.join(outDir, 'logo.png'), omitBackground: true });
+  await ctx.close();
+}
+
+// ---- landing page shots (site/shots/*.webp): title screen and five courses
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  await page.addInitScript(seed, pars);
+  await page.goto(URL_);
+  await page.waitForTimeout(5500);
+  const siteShots = path.join(root, 'site/shots');
+  const webp = async (n) => {
+    const png = path.join(outDir, `site-${n}.png`);
+    await page.screenshot({ path: png });
+    execFileSync('python3', ['-I', '-c', 'import sys; from PIL import Image; Image.open(sys.argv[1]).convert("RGB").save(sys.argv[2], "WEBP", quality=82, method=6)', png, path.join(siteShots, `${n}.webp`)]);
+  };
+  await webp('title');
+  const SITE_HOLES = { candy: [2, 1, 0.045, 0.8, -0.6], frost: [3, 1, 0.045, 0.6, 0], desert: [4, 1, 0.045, 0.6, 0], volcano: [6, 1, 0.045, 0.8, 0.6], neon: [8, 1, 0.05, 0.6, 0] };
+  for (const [name, spec] of Object.entries(SITE_HOLES)) {
+    await aimAt(page, spec);
+    await webp(name);
   }
   await ctx.close();
 }
@@ -133,4 +172,4 @@ await page.goto(`file://${path.join(here, 'feature.html')}`);
 await page.evaluate(() => document.fonts.ready);
 await page.screenshot({ path: path.join(root, 'store/feature-graphic-1024x500.png') });
 await browser.close();
-console.log('Wrote store/screenshots/phone/*.png and store/feature-graphic-1024x500.png');
+console.log('Wrote store/screenshots/phone/*.png, store/feature-graphic-1024x500.png and site/shots/*.webp');

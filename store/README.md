@@ -13,7 +13,7 @@ Everything Play Console asks for when you set up **Pixel Golf** (`com.onurbaykal
 | Feature graphic | [`feature-graphic-1024x500.png`](feature-graphic-1024x500.png) | 1024×500, 24-bit PNG, no alpha |
 | Phone screenshots | [`screenshots/phone/01…08`](screenshots/phone) | 8 × 1080×1920 PNG (9:16), upload in file order |
 
-The icon comes from `python3 scripts/android-icons.py`. The screenshots and feature graphic come from `node scripts/store-art/capture.mjs` (see the comment at the top of that file), so they can be regenerated after UI changes. Tablet screenshots are optional and skipped, because the game is locked to portrait phone layout.
+The icon comes from `python3 scripts/android-icons.py`. The screenshots and feature graphic come from `node scripts/store-art/capture.mjs` (see the comment at the top of that file), so they can be regenerated after UI changes. The same script also refreshes the landing page shots in `site/shots/`. Tablet screenshots are optional and skipped, because the game is locked to portrait phone layout.
 
 ## Store settings
 

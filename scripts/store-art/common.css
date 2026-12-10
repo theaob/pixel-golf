@@ -1,7 +1,8 @@
-@font-face { font-family: PS2P; src: url(../../node_modules/@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2); }
+/* Jersey 10 is the game's UI font (src/style.css). */
+@font-face { font-family: Jersey; src: url(../../node_modules/@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2); }
 :root { --ink:#1a1426; --paper:#fff6e0; --accent:#ffd166; }
 * { margin:0; box-sizing:border-box; }
-body { font-family: PS2P; -webkit-font-smoothing: none; }
+body { font-family: Jersey; -webkit-font-smoothing: none; }
 .logo { display:flex; flex-direction:column; gap:var(--gap); color:var(--accent); line-height:1;
   text-shadow: var(--o) 0 0 var(--ink), calc(-1*var(--o)) 0 0 var(--ink), 0 var(--o) 0 var(--ink), 0 calc(-1*var(--o)) 0 var(--ink),
    var(--o) var(--o) 0 var(--ink), calc(-1*var(--o)) var(--o) 0 var(--ink), var(--o) calc(-1*var(--o)) 0 var(--ink), calc(-1*var(--o)) calc(-1*var(--o)) 0 var(--ink),
