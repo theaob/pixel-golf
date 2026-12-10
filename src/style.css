@@ -324,6 +324,24 @@ button {
   width: min(264px, 78vw);
   text-align: center;
 }
+/* Title screen: logo up under the pills, buttons down above the legal links,
+   so the course in the middle stays visible. */
+#screen-title .title-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: calc(env(safe-area-inset-top) + 52px) 0 calc(env(safe-area-inset-bottom) + 30px);
+}
+/* Flex children don't collapse margins, so give the stacked buttons one gap. */
+#screen-title .title-card > .btn {
+  margin: 0 0 16px;
+}
+#screen-title #btn-daily {
+  margin-top: auto;
+}
+#screen-title .btn-row .btn {
+  margin: 0;
+}
 
 /* Logo: chunky two-tone letters with a thick ink outline and a drop extrusion,
    like a sticker. The outline is a stack of drop-shadows so it also wraps the golf ball. */
