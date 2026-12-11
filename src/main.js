@@ -14,7 +14,7 @@ import { dailyLevel, dateKey } from './daily.js';
 import { createProgress, SKINS, CLUBS, CATALOG, FREE_COINS_AD, SAVE_KEY } from './progress.js';
 import { AWARDS, awardById } from './unlockables.js';
 import { createAds } from './ads.js';
-import { createPlayGames } from './playgames.js';
+import { createPlayGames, isIncremental } from './playgames.js';
 import { ICONS, stars as starIcons } from './icons.js';
 import { themeFor } from './themes.js';
 
@@ -508,7 +508,13 @@ const playGames = createPlayGames({ isNative: native.isNative });
 
 function syncPlayGames() {
   if (!playGames.signedIn) return;
-  playGames.unlock(AWARDS.filter((a) => progress.hasAward(a.id)).map((a) => a.id));
+  const ctx = awardCtx();
+  playGames.syncAchievements(
+    AWARDS.map((a) => {
+      const [v, goal] = progress.awardProgress(a, ctx);
+      return { award: a.id, done: progress.hasAward(a.id), steps: isIncremental(a) ? Math.min(v, goal) : null };
+    }),
+  );
   playGames.submit({ stars: totalStars(), bestStreak: progress.bestStreak() });
 }
 
