@@ -71,6 +71,10 @@ export function createAds({
     lastRewarded: null,
     holesSinceInterstitial: 0,
     privacyRequired: false,
+    // True when the consent (UMP) check itself failed, e.g. "Publisher
+    // misconfiguration" because no privacy message is published for this app
+    // in AdMob. Ads are then still requested, but only non-personalized ones.
+    npa: false,
   };
   const provider = isNative ? 'admob' : mock ? 'mock' : null;
 
@@ -91,8 +95,9 @@ export function createAds({
     if (state.loading[kind]) return state.loading[kind];
     state.loading[kind] = (async () => {
       try {
-        if (kind === 'rewarded') await admob.prepareRewardVideoAd({ adId: AD_CONFIG.rewarded, isTesting: AD_CONFIG.testing });
-        else await admob.prepareInterstitial({ adId: AD_CONFIG.interstitial, isTesting: AD_CONFIG.testing });
+        const opts = { isTesting: AD_CONFIG.testing, ...(state.npa ? { npa: true } : {}) };
+        if (kind === 'rewarded') await admob.prepareRewardVideoAd({ adId: AD_CONFIG.rewarded, ...opts });
+        else await admob.prepareInterstitial({ adId: AD_CONFIG.interstitial, ...opts });
         state.ready[kind] = true;
         state.failures[kind] = 0;
         state.errors[kind] = null;
@@ -119,15 +124,27 @@ export function createAds({
         admob.addListener(RewardAdPluginEvents.Dismissed, () => preload('rewarded'));
         state.initialized = true;
       }
-      let info = await admob.requestConsentInfo();
-      if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) {
-        info = await admob.showConsentForm();
+      let info = null;
+      try {
+        info = await admob.requestConsentInfo();
+        if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) {
+          info = await admob.showConsentForm();
+        }
+      } catch (e) {
+        // The consent check failed, not the ads themselves. Before, this
+        // blocked every ad with "CODE Publisher misconfiguration". Fall back
+        // to non-personalized ads instead of none.
+        log('consent check failed, using non-personalized ads', e?.message ?? e);
+        state.npa = true;
+        state.canRequest = true;
       }
-      state.canRequest = info.canRequestAds ?? info.status !== AdmobConsentStatus.REQUIRED;
-      state.privacyRequired = info.privacyOptionsRequirementStatus === 'REQUIRED';
-      if (!state.canRequest) {
-        state.startError = 'consent';
-        log('consent does not allow ad requests', info.status);
+      if (info) {
+        state.canRequest = info.canRequestAds ?? info.status !== AdmobConsentStatus.REQUIRED;
+        state.privacyRequired = info.privacyOptionsRequirementStatus === 'REQUIRED';
+        if (!state.canRequest) {
+          state.startError = 'consent';
+          log('consent does not allow ad requests', info.status);
+        }
       }
     } catch (e) {
       state.canRequest = false;
