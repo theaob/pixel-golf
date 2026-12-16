@@ -17,8 +17,8 @@ console.log('ads pacing: ok');
 // start-up is retried on the next ad request, and errors are reported.
 import { createAds, RETRY_MS } from '../src/ads.js';
 
-function fakeAdmob({ startFails = 0, loadFails = 0 } = {}) {
-  const calls = { init: 0, rewardLoads: 0, interLoads: 0 };
+function fakeAdmob({ startFails = 0, loadFails = 0, consentFails = false } = {}) {
+  const calls = { init: 0, rewardLoads: 0, interLoads: 0, lastOpts: null };
   const err = (code) => Object.assign(new Error('No fill.'), { code: String(code) });
   return {
     calls,
@@ -28,10 +28,12 @@ function fakeAdmob({ startFails = 0, loadFails = 0 } = {}) {
     },
     addListener() {},
     async requestConsentInfo() {
+      if (consentFails) throw new Error("Publisher misconfiguration: Failed to read publisher's account configuration");
       return { status: 'OBTAINED', canRequestAds: true, privacyOptionsRequirementStatus: 'NOT_REQUIRED' };
     },
-    async prepareRewardVideoAd() {
+    async prepareRewardVideoAd(opts) {
       calls.rewardLoads += 1;
+      calls.lastOpts = opts;
       if (loadFails-- > 0) throw err(3);
     },
     async prepareInterstitial() {
@@ -76,5 +78,22 @@ const quiet = () => {};
   await ads.init();
   assert.equal(await ads.rewarded(), false);
   assert.equal(ads.lastError, '3');
+}
+{
+  // The consent check fails (no privacy message published in AdMob): ads still
+  // load, as non-personalized, instead of every ad failing.
+  const admob = fakeAdmob({ consentFails: true });
+  const ads = createAds({ isNative: true, progress, admob, log: quiet, setTimer: () => {} });
+  await ads.init();
+  assert.equal(ads.lastError, null);
+  assert.equal(admob.calls.lastOpts.npa, true);
+  assert.equal(await ads.rewarded(), true);
+}
+{
+  // Normal consent: personalized ads allowed, no npa flag.
+  const admob = fakeAdmob();
+  const ads = createAds({ isNative: true, progress, admob, log: quiet, setTimer: () => {} });
+  await ads.init();
+  assert.equal(admob.calls.lastOpts.npa, undefined);
 }
 console.log('ads loading: ok');
