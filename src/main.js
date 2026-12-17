@@ -232,6 +232,35 @@ const game = {
   paused: false,
 };
 
+// What the ball, club, trail, flag and cup effect look like right now: the
+// player's own picks, or the demo golfer's set while it plays behind the menus.
+const gear = {
+  ball: () => game.demo?.gear.ball ?? progress.equipped(),
+  club: () => game.demo?.gear.club ?? progress.club(),
+  item: (cat) => game.demo?.gear[cat] ?? progress.equippedItem(cat),
+};
+
+// A random set for the next demo hole, each piece different from the last.
+function demoGear(prev) {
+  const pick = (list, last) => {
+    const opts = list.filter((x) => x.id !== last?.id);
+    return opts[Math.floor(Math.random() * opts.length)] ?? list[0];
+  };
+  return {
+    ball: pick(SKINS, prev?.ball),
+    club: pick(CLUBS, prev?.club),
+    trails: pick(CATALOG.trails.filter((t) => t.id !== 'none'), prev?.trails),
+    flags: pick(CATALOG.flags, prev?.flags),
+    fx: pick(CATALOG.fx, prev?.fx),
+  };
+}
+
+function wearGear() {
+  setBallSkin(ballMesh, gear.ball());
+  setClubColors(clubMesh, gear.club());
+  game.view?.setFlag(gear.item('flags'));
+}
+
 function loadHole(i) {
   if (game.view) {
     scene.remove(game.view.group);
@@ -244,7 +273,7 @@ function loadHole(i) {
   game.theme = theme;
   game.view = new CourseView(game.course, theme);
   scene.add(game.view.group);
-  game.view.setFlag(progress.equippedItem('flags'));
+  game.view.setFlag(gear.item('flags'));
   hemi.color.set(theme.hemi[0]);
   hemi.groundColor.set(theme.hemi[1]);
   hemi.intensity = theme.hemi[2];
@@ -270,7 +299,10 @@ function loadHole(i) {
 }
 
 function startHole(i) {
-  game.demo = null;
+  if (game.demo) {
+    game.demo = null;
+    wearGear();
+  }
   game.sinkAnim = 0;
   loadHole(i);
   game.preShot = null;
@@ -648,10 +680,10 @@ function celebrate(fx) {
 
 const RAINBOW = [0xff4f5e, 0xff9f1c, 0xffd166, 0x6cc24a, 0x5ec8ff, 0x8f5bff];
 function spawnTrail(b, co) {
-  const trail = progress.equippedItem('trails');
+  const trail = gear.item('trails');
   let colors = trail.colors;
   if (trail.id === 'match') {
-    const t = progress.equipped().trail;
+    const t = gear.ball().trail;
     colors = t ? [t] : [];
   }
   if (trail.rainbow) colors = [RAINBOW[Math.floor(game.time * 12) % RAINBOW.length]];
@@ -775,7 +807,7 @@ function updateAim(x, y) {
 const DOT_STEP = 0.17;
 function aimPath() {
   const b = game.ball;
-  const club = progress.club();
+  const club = gear.club();
   const pts = [];
   if (!club.preview) {
     // Ideal bank-shot line: about as far as the ball rolls on flat grass
@@ -983,15 +1015,19 @@ function demoHole() {
     ci = Math.floor(Math.random() * COURSES.length);
     hi = Math.floor(Math.random() * COURSES[ci].holes.length);
   } while (ci === last.ci && hi === last.hi);
-  game.lastDemo = { ci, hi };
+  game.lastDemo = { ci, hi, gear: last.gear };
   course = COURSES[ci];
   LEVELS = course.holes;
+  const look = demoGear(game.lastDemo.gear);
+  game.lastDemo.gear = look;
+  game.demo = { gear: look };
   loadHole(hi);
+  wearGear();
   game.sinkAnim = 0;
   game.acc = 0;
   aim.dir.set(game.course.hole.x - game.course.tee.x, game.course.hole.z - game.course.tee.z).normalize();
   aim.power = 0;
-  game.demo = { ci, hi, df: distanceField(game.course), phase: 'plan', planner: null, shots: 0, timer: 1.2 };
+  game.demo = { ci, hi, gear: look, df: distanceField(game.course), phase: 'plan', planner: null, shots: 0, timer: 1.2 };
 }
 
 // One tick of the demo golfer: think, wind up, putt, watch it roll.
@@ -1003,7 +1039,7 @@ function updateDemo(dt) {
     d.timer -= dt;
     if (!d.planner) {
       d.fireAt = game.time + Math.max(d.timer, 0.4) + 0.7;
-      d.planner = createPlanner(co, d.df, b.x, b.z, d.fireAt, { clubPower: progress.club().power });
+      d.planner = createPlanner(co, d.df, b.x, b.z, d.fireAt, { clubPower: gear.club().power });
     }
     // Out of time on a slow phone: go with the best shot found so far.
     const shot = d.planner.step(6) || (game.time > d.fireAt - 0.5 ? d.planner.finish() : null);
@@ -1024,7 +1060,7 @@ function updateDemo(dt) {
     aim.power = d.shot.power * THREE.MathUtils.clamp(1 - left / 0.45, 0, 1);
     if (left <= 0) {
       aim.dir.set(Math.cos(d.shot.dir), Math.sin(d.shot.dir));
-      shoot(b, aim.dir.x, aim.dir.y, d.shot.power, progress.club().power);
+      shoot(b, aim.dir.x, aim.dir.y, d.shot.power, gear.club().power);
       swing.t = 0.45;
       swing.from = -(0.12 + 0.55 * d.shot.power);
       aim.power = 0;
@@ -1066,7 +1102,7 @@ function updateDemo(dt) {
         burst(e.tx, heightAt(co, e.tx, e.tz) + 0.1, e.tz, [game.view.P.portalOut, 0xffffff], 10, { speed: 1, up: 1.5, life: 0.5 });
       } else if (e.type === 'sink') {
         game.sinkAnim = 0.001;
-        celebrate(progress.equippedItem('fx'));
+        celebrate(gear.item('fx'));
         d.phase = 'sunk';
         d.timer = 2.4;
         return;
@@ -1793,7 +1829,7 @@ if (native.isNative && !storage.getItem(SAVE_KEY)) {
     if (!raw) return;
     try {
       progress.replace(JSON.parse(raw));
-      setBallSkin(ballMesh, progress.equipped());
+      setBallSkin(ballMesh, gear.ball());
       if (game.state === 'title') refreshTitle();
     } catch {}
   });
