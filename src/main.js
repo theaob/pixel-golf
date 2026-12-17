@@ -17,6 +17,7 @@ import { createAds } from './ads.js';
 import { createPlayGames } from './playgames.js';
 import { ICONS, stars as starIcons } from './icons.js';
 import { themeFor } from './themes.js';
+import { createPlanner, distanceField } from './demo.js';
 
 const DIFFICULTY = ['', 'EASY', 'MEDIUM', 'HARD', 'EXPERT'];
 const DAILY_THEMES = ['meadow', 'frost', 'desert', 'volcano', 'space', 'candy', 'sky', 'haunted', 'clockwork'];
@@ -231,6 +232,35 @@ const game = {
   paused: false,
 };
 
+// What the ball, club, trail, flag and cup effect look like right now: the
+// player's own picks, or the demo golfer's set while it plays behind the menus.
+const gear = {
+  ball: () => game.demo?.gear.ball ?? progress.equipped(),
+  club: () => game.demo?.gear.club ?? progress.club(),
+  item: (cat) => game.demo?.gear[cat] ?? progress.equippedItem(cat),
+};
+
+// A random set for the next demo hole, each piece different from the last.
+function demoGear(prev) {
+  const pick = (list, last) => {
+    const opts = list.filter((x) => x.id !== last?.id);
+    return opts[Math.floor(Math.random() * opts.length)] ?? list[0];
+  };
+  return {
+    ball: pick(SKINS, prev?.ball),
+    club: pick(CLUBS, prev?.club),
+    trails: pick(CATALOG.trails.filter((t) => t.id !== 'none'), prev?.trails),
+    flags: pick(CATALOG.flags, prev?.flags),
+    fx: pick(CATALOG.fx, prev?.fx),
+  };
+}
+
+function wearGear() {
+  setBallSkin(ballMesh, gear.ball());
+  setClubColors(clubMesh, gear.club());
+  game.view?.setFlag(gear.item('flags'));
+}
+
 function loadHole(i) {
   if (game.view) {
     scene.remove(game.view.group);
@@ -243,7 +273,7 @@ function loadHole(i) {
   game.theme = theme;
   game.view = new CourseView(game.course, theme);
   scene.add(game.view.group);
-  game.view.setFlag(progress.equippedItem('flags'));
+  game.view.setFlag(gear.item('flags'));
   hemi.color.set(theme.hemi[0]);
   hemi.groundColor.set(theme.hemi[1]);
   hemi.intensity = theme.hemi[2];
@@ -269,6 +299,11 @@ function loadHole(i) {
 }
 
 function startHole(i) {
+  if (game.demo) {
+    game.demo = null;
+    wearGear();
+  }
+  game.sinkAnim = 0;
   loadHole(i);
   game.preShot = null;
   game.mulliganUsed = false;
@@ -645,10 +680,10 @@ function celebrate(fx) {
 
 const RAINBOW = [0xff4f5e, 0xff9f1c, 0xffd166, 0x6cc24a, 0x5ec8ff, 0x8f5bff];
 function spawnTrail(b, co) {
-  const trail = progress.equippedItem('trails');
+  const trail = gear.item('trails');
   let colors = trail.colors;
   if (trail.id === 'match') {
-    const t = progress.equipped().trail;
+    const t = gear.ball().trail;
     colors = t ? [t] : [];
   }
   if (trail.rainbow) colors = [RAINBOW[Math.floor(game.time * 12) % RAINBOW.length]];
@@ -772,7 +807,7 @@ function updateAim(x, y) {
 const DOT_STEP = 0.17;
 function aimPath() {
   const b = game.ball;
-  const club = progress.club();
+  const club = gear.club();
   const pts = [];
   if (!club.preview) {
     // Ideal bank-shot line: about as far as the ball rolls on flat grass
@@ -831,8 +866,9 @@ function takeShot() {
 }
 
 function updateAimVisual(dt = 1 / 60) {
-  const show = aim.active && aim.power > 0 && canAim();
-  aimGroup.visible = canAim();
+  const demo = demoAiming();
+  const show = (aim.active && aim.power > 0 && canAim()) || (demo && aim.power > 0);
+  aimGroup.visible = canAim() || demo;
   const b = game.ball;
   const by = heightAt(game.course, b.x, b.z);
   aimRing.position.set(b.x, by + 0.012, b.z);
@@ -862,8 +898,8 @@ function updateAimVisual(dt = 1 / 60) {
     club.swing.rotation.z = swing.from + (0.7 - swing.from) * k;
     clubMesh.visible = swing.t > 0.05;
   } else {
-    clubMesh.visible = canAim();
-    const pull = aim.active && aim.power > 0 ? -(0.12 + 0.55 * aim.power) : 0;
+    clubMesh.visible = canAim() || demo;
+    const pull = (aim.active || demo) && aim.power > 0 ? -(0.12 + 0.55 * aim.power) : 0;
     club.swing.rotation.z += (pull - club.swing.rotation.z) * 0.35;
     if (clubMesh.visible) {
       clubMesh.position.set(b.x, by, b.z);
@@ -872,7 +908,7 @@ function updateAimVisual(dt = 1 / 60) {
   }
   $('btn-undo').classList.toggle('hidden', !(ads.available && canAim() && game.preShot && !game.mulliganUsed));
   const bar = $('power');
-  bar.classList.toggle('hidden', !show);
+  bar.classList.toggle('hidden', !show || demo);
   $('power-fill').style.width = `${Math.round(aim.power * 100)}%`;
   $('power-fill').style.background = `#${powerColor(aim.power).getHexString()}`;
 }
@@ -939,6 +975,7 @@ function showScorecard(final, isBest) {
 }
 
 function showTitle() {
+  const keepDemo = game.state === 'title' && game.demo;
   game.state = 'title';
   hideScreens();
   hideBanner();
@@ -956,20 +993,156 @@ function showTitle() {
       refreshTitle();
     }, 600);
   }
-  showTitleScene();
+  if (!keepDemo) showTitleScene();
 }
 
-// The first hole drifts slowly behind the menus.
+// Behind the menus a demo golfer plays random holes from every course.
 function showTitleScene() {
   game.state = 'title';
   game.single = null;
-  course = COURSES[0];
-  LEVELS = course.holes;
-  loadHole(0);
+  demoHole();
   const ov = overviewFor(game.course);
   cam.wpp = ov.wpp;
   cam.target.copy(ov.target);
 }
+
+const DEMO_MAX_SHOTS = 7;
+function demoHole() {
+  // A random hole from any course, never the same one twice in a row.
+  const last = game.lastDemo || {};
+  let ci, hi;
+  do {
+    ci = Math.floor(Math.random() * COURSES.length);
+    hi = Math.floor(Math.random() * COURSES[ci].holes.length);
+  } while (ci === last.ci && hi === last.hi);
+  game.lastDemo = { ci, hi, gear: last.gear };
+  course = COURSES[ci];
+  LEVELS = course.holes;
+  const look = demoGear(game.lastDemo.gear);
+  game.lastDemo.gear = look;
+  game.demo = { gear: look };
+  loadHole(hi);
+  wearGear();
+  game.sinkAnim = 0;
+  game.acc = 0;
+  aim.dir.set(game.course.hole.x - game.course.tee.x, game.course.hole.z - game.course.tee.z).normalize();
+  aim.power = 0;
+  game.demo = { ci, hi, gear: look, df: distanceField(game.course), phase: 'plan', planner: null, shots: 0, timer: 1.2 };
+}
+
+// One tick of the demo golfer: think, wind up, putt, watch it roll.
+function updateDemo(dt) {
+  const d = game.demo;
+  const co = game.course;
+  const b = game.ball;
+  if (d.phase === 'plan') {
+    d.timer -= dt;
+    if (!d.planner) {
+      d.fireAt = game.time + Math.max(d.timer, 0.4) + 0.7;
+      d.planner = createPlanner(co, d.df, b.x, b.z, d.fireAt, { clubPower: gear.club().power });
+    }
+    // Out of time on a slow phone: go with the best shot found so far.
+    const shot = d.planner.step(6) || (game.time > d.fireAt - 0.5 ? d.planner.finish() : null);
+    if (shot) {
+      d.shot = shot;
+      d.planner = null;
+      d.phase = 'aim';
+      d.turnFrom = Math.atan2(aim.dir.y, aim.dir.x);
+    }
+  } else if (d.phase === 'aim') {
+    // Turn to the line, then draw the putter back.
+    const left = d.fireAt - game.time;
+    const k = THREE.MathUtils.clamp(1 - (left - 0.45) / 0.35, 0, 1);
+    let da = d.shot.dir - d.turnFrom;
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    const a = d.turnFrom + da * k;
+    aim.dir.set(Math.cos(a), Math.sin(a));
+    aim.power = d.shot.power * THREE.MathUtils.clamp(1 - left / 0.45, 0, 1);
+    if (left <= 0) {
+      aim.dir.set(Math.cos(d.shot.dir), Math.sin(d.shot.dir));
+      shoot(b, aim.dir.x, aim.dir.y, d.shot.power, gear.club().power);
+      swing.t = 0.45;
+      swing.from = -(0.12 + 0.55 * d.shot.power);
+      aim.power = 0;
+      d.shots++;
+      d.phase = 'roll';
+      game.acc = game.time - d.fireAt;
+    }
+  } else if (d.phase === 'roll') {
+    game.acc += dt;
+    const events = [];
+    let steps = 0;
+    while (game.acc >= DT && steps < 40 && b.moving) {
+      const px = b.x, pz = b.z;
+      stepBall(b, co, game.time - game.acc, events);
+      game.acc -= DT;
+      steps++;
+      const mx = b.x - px, mz = b.z - pz;
+      const dist = Math.hypot(mx, mz);
+      if (dist > 0) {
+        tmpAxis.set(mz, 0, -mx).normalize();
+        tmpQ.setFromAxisAngle(tmpAxis, dist / BALL_R);
+        ballMesh.quaternion.premultiply(tmpQ);
+      }
+      if (events.some((e) => e.type === 'sink' || e.type === 'water')) break;
+    }
+    if (b.moving && Math.hypot(b.vx, b.vz) > 0.6) {
+      game.trailT = (game.trailT || 0) - dt;
+      if (game.trailT <= 0) {
+        game.trailT = 0.035;
+        spawnTrail(b, co);
+      }
+    }
+    for (const e of events) {
+      if (e.type === 'bumper') {
+        game.view.bumperHit(e.x, e.z);
+        burst(b.x, heightAt(co, b.x, b.z) + 0.2, b.z, [PALETTE.bumper, PALETTE.bumperTop], 8, { speed: 1.5, up: 1.5, life: 0.4 });
+      } else if (e.type === 'portal') {
+        burst(e.x, heightAt(co, e.x, e.z) + 0.1, e.z, [game.view.P.portalIn, 0xffffff], 10, { speed: 1, up: 1.5, life: 0.5 });
+        burst(e.tx, heightAt(co, e.tx, e.tz) + 0.1, e.tz, [game.view.P.portalOut, 0xffffff], 10, { speed: 1, up: 1.5, life: 0.5 });
+      } else if (e.type === 'sink') {
+        game.sinkAnim = 0.001;
+        celebrate(gear.item('fx'));
+        d.phase = 'sunk';
+        d.timer = 2.4;
+        return;
+      } else if (e.type === 'water') {
+        const lava = game.theme.lava && !e.oob;
+        const cols = e.oob ? [0xffffff, 0xe8f4ff] : lava ? [0xffd166, 0xff6a1f, 0x3a2a33] : [0xffffff, game.view.P.water, 0xbfe9ff];
+        burst(e.x, heightAt(co, e.x, e.z) - 0.12, e.z, cols, 24, { speed: 1.2, up: 3, life: 0.8 });
+        ballMesh.visible = false;
+        d.phase = 'water';
+        d.timer = 1.1;
+        return;
+      }
+    }
+    if (!b.moving) {
+      game.acc = 0;
+      d.phase = 'plan';
+      d.timer = 0.8;
+      if (d.shots >= DEMO_MAX_SHOTS) {
+        d.phase = 'next';
+        d.timer = 0.8;
+      }
+    }
+  } else if (d.phase === 'water') {
+    d.timer -= dt;
+    if (d.timer <= 0) {
+      b.x = b.lastSafe.x;
+      b.z = b.lastSafe.z;
+      b.moving = false;
+      ballMesh.visible = true;
+      d.phase = d.shots >= DEMO_MAX_SHOTS ? 'next' : 'plan';
+      d.timer = 0.5;
+    }
+  } else {
+    // 'sunk' or 'next': linger, then move on.
+    d.timer -= dt;
+    if (d.timer <= 0) demoHole();
+  }
+}
+
+const demoAiming = () => game.state === 'title' && !game.paused && game.demo && (game.demo.phase === 'plan' || game.demo.phase === 'aim');
 
 function refreshTitle() {
   const today = dateKey();
@@ -1538,13 +1711,16 @@ function update(realDt) {
     }
   }
 
-  game.view.update(game.time, dt, game.state === 'title' ? null : game.ball);
+  if (running && game.state === 'title' && game.demo) updateDemo(dt);
+
+  game.view.update(game.time, dt, game.ball);
   updateParticles(dt);
 
   // Ball visual.
   let by = heightAt(co, b.x, b.z) + BALL_R;
   let bx = b.x, bz = b.z;
-  if (game.state === 'sunk' && game.sinkAnim > 0) {
+  const sinking = game.state === 'sunk' || (game.state === 'title' && game.demo?.phase === 'sunk');
+  if (sinking && game.sinkAnim > 0) {
     game.sinkAnim = Math.min(1, game.sinkAnim + dt * 3);
     const k = game.sinkAnim;
     bx = THREE.MathUtils.lerp(b.x, co.hole.x, k);
@@ -1556,13 +1732,13 @@ function update(realDt) {
     }
   }
   ballMesh.position.set(bx, by, bz);
-  shadowBlob.visible = ballMesh.visible && game.state !== 'sunk';
+  shadowBlob.visible = ballMesh.visible && !sinking;
   shadowBlob.position.set(bx + 0.03, heightAt(co, bx, bz) + 0.004, bz + 0.02);
 
   // Flag hops when you sink it.
   if (game.view.flag) {
     const f = game.view.flag;
-    const target = game.state === 'sunk' ? 0.35 + Math.abs(Math.sin(game.time * 6)) * 0.12 : 0;
+    const target = sinking ? 0.35 + Math.abs(Math.sin(game.time * 6)) * 0.12 : 0;
     f.position.y += (game.view.cupY + target - f.position.y) * Math.min(1, dt * 10);
   }
 
@@ -1572,8 +1748,11 @@ function update(realDt) {
   let goalTarget, goalWpp;
   if (game.state === 'title') {
     const ov = overviewFor(co);
-    goalTarget = ov.target.clone().add(new THREE.Vector3(Math.sin(game.time * 0.3) * 1.2, 0, 0));
-    goalWpp = ov.wpp;
+    // Frame the demo ball and the cup together, closer in than the overview.
+    const span = Math.hypot(co.hole.x - bx, co.hole.z - bz) + 3;
+    goalTarget = new THREE.Vector3(bx, 0, bz).lerp(new THREE.Vector3(co.hole.x, 0, co.hole.z), 0.4);
+    goalTarget.x += Math.sin(game.time * 0.3) * 0.4;
+    goalWpp = THREE.MathUtils.clamp(span / (pixel.width * 0.75), PLAY_WPP * 1.15, ov.wpp);
   } else if (cam.overview || game.introTimer > 0) {
     const ov = overviewFor(co);
     goalTarget = ov.target;
@@ -1650,7 +1829,7 @@ if (native.isNative && !storage.getItem(SAVE_KEY)) {
     if (!raw) return;
     try {
       progress.replace(JSON.parse(raw));
-      setBallSkin(ballMesh, progress.equipped());
+      setBallSkin(ballMesh, gear.ball());
       if (game.state === 'title') refreshTitle();
     } catch {}
   });
