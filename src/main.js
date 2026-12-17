@@ -1660,6 +1660,10 @@ if (native.isNative && !storage.getItem(SAVE_KEY)) {
 // save restore above has had a moment to land) and sync what's already earned.
 if (playGames.available) setTimeout(() => playGames.connect().then(syncPlayGames), 1500);
 
+native.appVersion().then((v) => {
+  if (v) document.getElementById('app-version').textContent = ` · v${v}`;
+});
+
 native.onBackground(() => {
   if (game.state !== 'title' && game.state !== 'done') setPaused(true);
 });

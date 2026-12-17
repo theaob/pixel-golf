@@ -46,6 +46,18 @@ export const native = {
     }
   },
 
+  // Version shown on the title screen. On Android it's the APK's versionName
+  // (set by CI); on the web it's package.json's version, baked in at build time.
+  async appVersion() {
+    if (isNative) {
+      try {
+        const info = await App.getInfo();
+        if (info.version) return info.version;
+      } catch {}
+    }
+    return __APP_VERSION__;
+  },
+
   exit() {
     if (isNative) App.exitApp();
   },

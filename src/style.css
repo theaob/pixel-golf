@@ -1181,6 +1181,9 @@ tr.total td {
   color: var(--paper);
   text-shadow: 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 2px 0 var(--ink), 0 -2px 0 var(--ink);
 }
+.app-version {
+  opacity: 0.75;
+}
 .daily-sub .px-icon {
   margin: -4px 6px -2px 0;
 }
