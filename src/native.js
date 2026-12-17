@@ -81,6 +81,10 @@ export const native = {
             title: "The AoB's Pixel Golf ⛳",
             body,
             schedule: { at, allowWhileIdle: true },
+            // The app never holds the exact-alarm permission (it is removed in
+            // AndroidManifest.xml), so without this the plugin opens the
+            // "Alarms & reminders" settings screen on every schedule.
+            isExactNotification: false,
             smallIcon: 'ic_stat_pixelgolf',
             iconColor: '#6CC24A',
           },
