@@ -845,16 +845,93 @@ tr.total td {
 .btn .px-icon.coin {
   margin: -4px 0 -2px 2px;
 }
-#btn-double {
+/* Coin multiplier slider: X2 | X3 | X2 bar with a sweeping needle above the ad button. */
+#hole-multi {
   position: absolute;
   left: 50%;
-  width: auto;
-  min-width: 220px;
   transform: translateX(-50%);
   bottom: calc(env(safe-area-inset-bottom) + 118px);
+  width: 300px;
+  max-width: calc(100% - 32px);
 }
-#btn-double:active {
-  transform: translateX(-50%) translateY(2px);
+#hole-multi .btn {
+  margin: 0;
+}
+#daily-multi {
+  margin: 10px 0 0;
+}
+#daily-multi .btn {
+  margin-top: 8px;
+}
+.multi-bar {
+  position: relative;
+  display: flex;
+  height: 30px;
+  margin: 0 var(--px) 10px;
+  font-size: 20px;
+  line-height: 30px;
+  text-align: center;
+  color: var(--ink);
+  background: var(--ink);
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(-1 * var(--px)) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink),
+    calc(2 * var(--px)) calc(3 * var(--px)) 0 0 rgba(26, 20, 38, 0.5);
+}
+.multi-bar span {
+  box-shadow: inset 0 calc(-1 * var(--px)) 0 0 rgba(26, 20, 38, 0.25);
+}
+.multi-x2 {
+  flex: 0 0 42%;
+  background: #7ec8ff;
+}
+.multi-x3 {
+  flex: 0 0 16%;
+  background: var(--accent);
+  box-shadow:
+    inset var(--px) 0 0 0 var(--ink),
+    inset calc(-1 * var(--px)) 0 0 0 var(--ink);
+}
+.multi-needle {
+  position: absolute;
+  top: -9px;
+  bottom: -6px;
+  width: 6px;
+  margin-left: -3px;
+  background: var(--paper);
+  box-shadow:
+    var(--px) 0 0 0 var(--ink),
+    calc(-1 * var(--px)) 0 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink);
+  pointer-events: none;
+}
+.multi-needle::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  width: 18px;
+  height: 6px;
+  background: var(--paper);
+  box-shadow: 0 0 0 var(--px) var(--ink);
+}
+.multi.on-x3 .btn.ad {
+  --btn-face: var(--accent);
+  --btn-bevel: #d9a43a;
+}
+.multi.locked .multi-bar {
+  animation: multi-lock 0.3s steps(3) both;
+}
+@keyframes multi-lock {
+  0%,
+  100% {
+    filter: none;
+  }
+  50% {
+    filter: brightness(1.6);
+  }
 }
 #btn-save-streak {
   margin: -8px 0 18px;

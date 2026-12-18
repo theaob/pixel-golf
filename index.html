@@ -42,7 +42,10 @@
         <div id="banner" class="hidden"></div>
         <div id="hint" class="hidden">DRAG BACK TO AIM<br />RELEASE TO PUTT</div>
         <div id="power" class="hidden"><div id="power-fill"></div></div>
-        <button id="btn-double" class="btn ad hidden"></button>
+        <div id="hole-multi" class="multi hidden">
+          <div class="multi-bar" aria-hidden="true"><span class="multi-x2">X2</span><span class="multi-x3">X3</span><span class="multi-x2">X2</span><i class="multi-needle"></i></div>
+          <button id="btn-double" class="btn ad"></button>
+        </div>
         <div class="end-buttons">
           <button id="btn-retry" class="btn ghost hidden">RETRY</button>
           <button id="btn-next" class="btn big hidden">NEXT HOLE</button>
@@ -101,7 +104,10 @@
             <div><span id="daily-coins"></span><small>COINS</small></div>
           </div>
           <p class="daily-next" id="daily-next"></p>
-          <button id="btn-daily-double" class="btn ad hidden"></button>
+          <div id="daily-multi" class="multi hidden">
+            <div class="multi-bar" aria-hidden="true"><span class="multi-x2">X2</span><span class="multi-x3">X3</span><span class="multi-x2">X2</span><i class="multi-needle"></i></div>
+            <button id="btn-daily-double" class="btn ad"></button>
+          </div>
           <button id="btn-share" class="btn">SHARE RESULT</button>
           <button id="btn-remind" class="btn ghost hidden">REMIND ME TOMORROW</button>
           <button id="btn-daily-done" class="btn ghost">DONE</button>
