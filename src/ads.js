@@ -55,6 +55,9 @@ export function createAds({
   admob = AdMob,
   setTimer = (fn, ms) => setTimeout(fn, ms),
   log = (...a) => console.warn('[ads]', ...a),
+  // Told after each consent check ({ failed }), so analytics follows the
+  // same answer as ads.
+  onConsent = () => {},
 }) {
   const state = {
     ready: { rewarded: false, interstitial: false },
@@ -138,6 +141,7 @@ export function createAds({
         state.npa = true;
         state.canRequest = true;
       }
+      onConsent({ failed: !info });
       if (info) {
         state.canRequest = info.canRequestAds ?? info.status !== AdmobConsentStatus.REQUIRED;
         state.privacyRequired = info.privacyOptionsRequirementStatus === 'REQUIRED';
@@ -208,6 +212,7 @@ export function createAds({
       if (provider === 'admob') {
         try {
           await admob.showPrivacyOptionsForm();
+          onConsent({ failed: false });
         } catch {}
       }
     },

@@ -47,6 +47,25 @@ jobs:
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
+      # Firebase (Analytics + Crashlytics) config. Without the secret the app
+      # builds and runs as before, just without statistics or crash reports.
+      - name: Add Firebase config
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::notice title=Firebase::GOOGLE_SERVICES_JSON secret not set, building without analytics"
+            exit 0
+          fi
+          # Accept the file as is or base64-encoded.
+          if echo "$GOOGLE_SERVICES_JSON" | jq -e . >/dev/null 2>&1; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          else
+            echo "$GOOGLE_SERVICES_JSON" | base64 -d > android/app/google-services.json
+          fi
+          pkg=$(jq -r '.client[].client_info.android_client_info.package_name' android/app/google-services.json)
+          echo "$pkg" | grep -qx com.onurbaykal.pixelgolf || { echo "::error::google-services.json has no Android app for com.onurbaykal.pixelgolf"; exit 1; }
+
       - name: Build debug APK
         working-directory: android
         env:
