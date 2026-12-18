@@ -14,4 +14,5 @@ ext {
     androidxEspressoCoreVersion = '3.7.0'
     cordovaAndroidVersion = '14.0.1'
     playGamesVersion = '22.1.0'
+    firebaseBomVersion = '35.3.0'
 }

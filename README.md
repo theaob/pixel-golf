@@ -52,6 +52,8 @@ The Pro Shop sells five kinds of items: **balls** (including patterned ones), **
 - **Share:** a spoiler-free result for the daily hole (system share sheet on Android, clipboard on desktop).
 - **Reminders (Android):** opt-in local notification the next day, at about the time you played, mentioning your streak. Toggle it in the pause menu.
 
+**Game statistics (Android):** anonymous events and crash reports through Firebase Analytics and Crashlytics, following the consent form, with a Share stats switch in the pause menu. See [docs/analytics.md](docs/analytics.md) for the events and setup. The web version sends nothing.
+
 Progress lives in `src/progress.js` (unit tested in `tests/progress.test.js`). It is saved in local storage and, on Android, backed up to native storage.
 
 ## Android app

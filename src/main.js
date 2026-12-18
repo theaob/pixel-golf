@@ -14,6 +14,7 @@ import { dailyLevel, dateKey } from './daily.js';
 import { createProgress, SKINS, CLUBS, CATALOG, FREE_COINS_AD, SAVE_KEY } from './progress.js';
 import { AWARDS, awardById } from './unlockables.js';
 import { createAds } from './ads.js';
+import { createAnalytics, starsBucket } from './analytics.js';
 import { createPlayGames, isIncremental } from './playgames.js';
 import { ICONS, stars as starIcons } from './icons.js';
 import { themeFor } from './themes.js';
@@ -52,10 +53,26 @@ const storage = {
 const progress = createProgress(storage);
 progress.onChange((d) => native.backup(JSON.stringify(d)));
 
+// Game statistics (Android only; see src/analytics.js). Started before ads so
+// the consent check can be applied to it.
+const analytics = createAnalytics({
+  isNative: native.isNative,
+  release: import.meta.env?.VITE_RELEASE === '1',
+  enabled: () => progress.data.shareStats,
+});
+analytics.start();
+progress.onCoins(({ delta, source, item }) => {
+  if (delta > 0) analytics.track('earn_virtual_currency', { virtual_currency_name: 'coins', value: delta, source });
+  else analytics.track('spend_virtual_currency', { virtual_currency_name: 'coins', value: -delta, item_name: item });
+});
+window.addEventListener('error', (e) => analytics.recordError(e.error ?? e.message));
+window.addEventListener('unhandledrejection', (e) => analytics.recordError(e.reason));
+
 const ads = createAds({
   isNative: native.isNative,
   progress,
   mock: import.meta.env.DEV || new URLSearchParams(location.search).get('ads') === 'mock',
+  onConsent: (c) => analytics.applyConsent(c),
 });
 ads.init().then(() => refreshAdButtons());
 
@@ -308,6 +325,9 @@ function startHole(i) {
   loadHole(i);
   game.preShot = null;
   game.mulliganUsed = false;
+  game.penalties = 0;
+  game.holeStartedAt = Date.now();
+  analytics.track('level_start', holeParams(i));
   aim.dir.set(game.course.hole.x - game.course.tee.x, game.course.hole.z - game.course.tee.z).normalize();
   game.state = 'aim';
   cam.overview = false;
@@ -318,6 +338,25 @@ function startHole(i) {
   game.introTimer = 1.6;
   showBanner(course.daily ? `DAILY #${course.daily.number}` : `HOLE ${holeNo(i)}`, `${LEVELS[i].name.toUpperCase()}<br>PAR ${LEVELS[i].par}`, 2200);
   setHint(true);
+}
+
+// What every hole event says about the hole being played.
+function holeParams(i = game.holeIndex) {
+  return {
+    level_name: course.daily ? 'daily' : holeId(i),
+    course: course.id,
+    hole: holeNo(i),
+    mode: course.daily ? 'daily' : game.single != null ? 'single' : 'round',
+    par: LEVELS[i].par,
+    club: progress.club().id,
+    ball: gear.ball().id,
+  };
+}
+const holeSeconds = () => Math.round((Date.now() - (game.holeStartedAt ?? Date.now())) / 1000);
+// Quitting or restarting before the ball drops.
+function trackQuit(how) {
+  if (!['aim', 'roll', 'water'].includes(game.state)) return;
+  analytics.track('hole_quit', { ...holeParams(), how, strokes: game.strokes, seconds: holeSeconds() });
 }
 
 function dailyCourse(key) {
@@ -375,8 +414,20 @@ function holeFinished(pickedUp = false) {
   const reward = course.daily ? null : progress.recordHole(holeId(game.holeIndex), strokes, par, pickedUp);
   ads.holeFinished();
   game.lastReward = reward;
+  analytics.track('level_end', {
+    ...holeParams(),
+    success: !pickedUp,
+    strokes,
+    to_par: strokes - par,
+    stars: reward?.stars ?? null,
+    new_stars: reward ? Math.max(0, reward.stars - reward.prevStars) : null,
+    seconds: holeSeconds(),
+    penalties: game.penalties,
+    mulligan: game.mulliganUsed,
+  });
   setTimeout(checkAwards, 1200);
   const newlyOpen = lockedBefore.filter(isUnlocked);
+  for (const c of newlyOpen) analytics.track('course_unlocked', { course: c.id, stars: totalStars() });
   if (newlyOpen.length) setTimeout(() => toast(`NEW COURSE UNLOCKED!<br>${newlyOpen[0].name.toUpperCase()}`, 3200), 1500);
   setTimeout(() => {
     sfx.fanfare(good);
@@ -431,6 +482,7 @@ function finishRound() {
   const total = game.scores.reduce((a, b) => a + b, 0);
   const par = LEVELS.reduce((a, l) => a + l.par, 0);
   const { isBest } = progress.recordRound(course.id, total, par);
+  analytics.track('round_complete', { course: course.id, strokes: total, to_par: total - par, new_best: isBest });
   checkAwards();
   endTrial();
   showScorecard(true, isBest);
@@ -456,6 +508,9 @@ function showDailyResult() {
   const level = course.holes[0];
   const strokes = game.scores[0];
   const res = progress.recordDaily(key, strokes, level.par);
+  if (res.first) {
+    analytics.track('daily_hole_complete', { daily: level.daily.number, strokes, par: level.par, to_par: strokes - level.par, streak: res.streak });
+  }
   checkAwards();
   const official = progress.dailyResult(key);
   const streak = progress.streak(key);
@@ -530,6 +585,7 @@ function rewardLabel(a) {
 
 function checkAwards() {
   for (const a of progress.checkAwards(awardCtx())) {
+    analytics.track('unlock_achievement', { achievement_id: a.id });
     sfx.fanfare(true);
     toast(`${ICONS.trophy} AWARD: ${a.name}<br><small>${rewardLabel(a)}</small>`, 3000);
   }
@@ -653,6 +709,7 @@ function handleEvents(events) {
         game.state = 'water';
         game.stateTimer = 1.1;
         game.strokes += 1;
+        game.penalties = (game.penalties ?? 0) + 1;
         showBanner(oob ? 'OUT OF BOUNDS!' : lava ? 'TOO HOT!' : 'SPLASH!', '+1 PENALTY', 1100);
         updateHud();
         break;
@@ -993,7 +1050,10 @@ function showTitle() {
   $('screen-title').classList.remove('hidden');
   refreshTitle();
   const gift = progress.claimGift(dateKey());
+  trackStreakLost();
+  syncUserProps();
   if (gift) {
+    analytics.track('daily_gift_claimed', { days_in_row: progress.data.gift.streak, coins: gift });
     setTimeout(() => {
       toast(`DAILY GIFT ${ICONS.coin}+${gift}`, 2600);
       sfx.fanfare(true);
@@ -1151,6 +1211,29 @@ function updateDemo(dt) {
 
 const demoAiming = () => game.state === 'title' && !game.paused && game.demo && (game.demo.phase === 'plan' || game.demo.phase === 'aim');
 
+// Properties attached to every event, so reports can be split by them.
+function syncUserProps() {
+  analytics.setUser({
+    total_stars: starsBucket(totalStars()),
+    courses_open: COURSES.filter(isUnlocked).length,
+    club: progress.club().id,
+    ball: progress.equipped().id,
+    reminders: progress.data.reminders.enabled ? 'on' : 'off',
+    play_games: playGames.signedIn ? 'yes' : 'no',
+  });
+}
+
+// A daily streak of 2+ that can no longer be kept or saved. Reported once.
+const STREAK_LOST_KEY = 'pg-streak-lost';
+function trackStreakLost() {
+  const today = dateKey();
+  const { lastKey, streak } = progress.data.daily;
+  if (streak < 2 || progress.streak(today) > 0 || progress.streakSavable(today)) return;
+  if (storage.getItem(STREAK_LOST_KEY) === lastKey) return;
+  storage.setItem(STREAK_LOST_KEY, lastKey);
+  analytics.track('streak_lost', { streak });
+}
+
 function refreshTitle() {
   const today = dateKey();
   const streak = progress.streak(today);
@@ -1175,9 +1258,13 @@ function refreshTitle() {
 
 // Plays a rewarded ad; says so when none could be shown, instead of the
 // button silently doing nothing. Resolves true if the reward was earned.
-async function watchAd() {
-  if (await ads.rewarded()) return true;
+async function watchAd(placement) {
+  if (await ads.rewarded()) {
+    analytics.track('ad_reward', { placement, result: 'earned' });
+    return true;
+  }
   const code = ads.lastError;
+  analytics.track('ad_reward', { placement, result: code ? 'no_ad' : 'closed', error: code });
   if (code) toast(`NO AD RIGHT NOW<br><small>TRY AGAIN SOON (${code === 'consent' ? 'PRIVACY' : `CODE ${code}`})</small>`, 2600);
   return false;
 }
@@ -1421,7 +1508,7 @@ $('shop-grid').addEventListener('click', async (e) => {
   const tryId = e.target.closest('[data-try]')?.dataset.try;
   if (tryId) {
     if (progress.trialClub === tryId) return;
-    if (await watchAd()) {
+    if (await watchAd('try_club')) {
       progress.trialClub = tryId;
       setClubColors(clubMesh, progress.club());
       sfx.fanfare(true);
@@ -1474,6 +1561,8 @@ function setPaused(p) {
   $('btn-sound').textContent = `SOUND: ${sfx.enabled ? 'ON' : 'OFF'}`;
   $('btn-reminders').classList.toggle('hidden', !native.canRemind);
   $('btn-reminders').textContent = `REMINDERS: ${progress.data.reminders.enabled ? 'ON' : 'OFF'}`;
+  $('btn-stats').classList.toggle('hidden', !analytics.available);
+  $('btn-stats').textContent = `SHARE STATS: ${progress.data.shareStats ? 'ON' : 'OFF'}`;
   if (p) cancelAim();
 }
 
@@ -1487,7 +1576,8 @@ function bind(id, fn) {
 }
 bind('btn-daily', startDaily);
 bind('btn-save-streak', async () => {
-  if ((await watchAd()) && progress.saveStreak(dateKey())) {
+  if ((await watchAd('save_streak')) && progress.saveStreak(dateKey())) {
+    analytics.track('streak_saved', { streak: progress.data.daily.streak });
     sfx.fanfare(true);
     toast(`${ICONS.flame} STREAK SAVED!<br>PLAY TODAY'S HOLE TO KEEP IT`, 3000);
   }
@@ -1495,11 +1585,11 @@ bind('btn-save-streak', async () => {
 });
 // Coin multiplier sliders (X2 / X3) on the hole banner and the daily result.
 const multiLabel = (m, bonus) => `${ICONS.play} WATCH AD: X${m} +${bonus} ${ICONS.coin}`;
-async function claimMulti(m, bonus) {
+async function claimMulti(m, bonus, placement) {
   sfx.unlock();
   sfx.tone(m === 3 ? 988 : 660, 0.12, { vol: 0.18 });
-  if (!(await watchAd())) return false;
-  progress.addCoins(bonus);
+  if (!(await watchAd(placement))) return false;
+  progress.addCoins(bonus, `ad_x${m}`);
   if (m === 3) sfx.fanfare(true);
   toast(`X${m}! +${bonus} ${ICONS.coin} BONUS!`);
   return true;
@@ -1508,7 +1598,7 @@ const holeMulti = createMultiSlider($('hole-multi'), $('btn-double'), {
   label: multiLabel,
   async claim(m, bonus) {
     if (!game.lastReward?.coins) return false;
-    const ok = await claimMulti(m, bonus);
+    const ok = await claimMulti(m, bonus, 'hole_multiplier');
     if (ok) game.lastReward = null;
     return ok;
   },
@@ -1518,7 +1608,7 @@ const dailyMulti = createMultiSlider($('daily-multi'), $('btn-daily-double'), {
   async claim(m, bonus) {
     const base = game.dailyReward;
     if (!base) return false;
-    const ok = await claimMulti(m, bonus);
+    const ok = await claimMulti(m, bonus, 'daily_multiplier');
     if (ok) {
       $('daily-coins').innerHTML = `${ICONS.coin}+${base * m}`;
       game.dailyReward = 0;
@@ -1528,7 +1618,7 @@ const dailyMulti = createMultiSlider($('daily-multi'), $('btn-daily-double'), {
 });
 bind('btn-undo', async () => {
   if (!game.preShot || game.mulliganUsed || !canAim()) return;
-  if (await watchAd()) {
+  if (await watchAd('mulligan')) {
     const p = game.preShot;
     game.ball.x = p.x;
     game.ball.z = p.z;
@@ -1541,7 +1631,7 @@ bind('btn-undo', async () => {
 });
 bind('btn-free-coins', async () => {
   if (progress.freeCoinsLeft(dateKey()) <= 0) return;
-  if (await watchAd()) {
+  if (await watchAd('free_coins')) {
     const n = progress.claimFreeCoins(dateKey());
     if (n) {
       sfx.fanfare(true);
@@ -1578,6 +1668,7 @@ bind('btn-shop', () => {
 bind('btn-shop-close', showTitle);
 bind('btn-share', async () => {
   const r = await native.share(game.shareText);
+  analytics.track('share', { content_type: 'daily_result', method: r || 'share' });
   if (r === 'copied') toast('COPIED TO CLIPBOARD');
 });
 bind('btn-remind', async () => {
@@ -1594,6 +1685,7 @@ bind('btn-reminders', async () => {
   } else {
     await enableReminders();
   }
+  analytics.track('settings_change', { setting: 'reminders', value: progress.data.reminders.enabled ? 'on' : 'off' });
   $('btn-reminders').textContent = `REMINDERS: ${progress.data.reminders.enabled ? 'ON' : 'OFF'}`;
 });
 bind('btn-courses', () => {
@@ -1620,6 +1712,7 @@ bind('btn-next', nextHole);
 bind('btn-menu', () => setPaused(!game.paused));
 bind('btn-resume', () => setPaused(false));
 bind('btn-restart', () => {
+  trackQuit('restart');
   setPaused(false);
   startHole(game.holeIndex);
 });
@@ -1631,8 +1724,18 @@ bind('btn-scorecard', () => {
 bind('btn-sound', () => {
   sfx.setEnabled(!sfx.enabled);
   $('btn-sound').textContent = `SOUND: ${sfx.enabled ? 'ON' : 'OFF'}`;
+  analytics.track('settings_change', { setting: 'sound', value: sfx.enabled ? 'on' : 'off' });
+});
+bind('btn-stats', async () => {
+  const on = !progress.data.shareStats;
+  if (!on) analytics.track('settings_change', { setting: 'share_stats', value: 'off' });
+  progress.setShareStats(on);
+  await analytics.setEnabled(on);
+  if (on) analytics.track('settings_change', { setting: 'share_stats', value: 'on' });
+  $('btn-stats').textContent = `SHARE STATS: ${on ? 'ON' : 'OFF'}`;
 });
 bind('btn-quit', () => {
+  trackQuit('quit');
   setPaused(false);
   endTrial();
   if (game.single != null) showHoles(game.courseIndex, game.single);
@@ -1857,7 +1960,16 @@ if (native.isNative && !storage.getItem(SAVE_KEY)) {
 
 // Automatic sign-in runs at app start; pick up its result (after any native
 // save restore above has had a moment to land) and sync what's already earned.
-if (playGames.available) setTimeout(() => playGames.connect().then(syncPlayGames), 1500);
+if (playGames.available) {
+  setTimeout(
+    () =>
+      playGames.connect().then(() => {
+        syncPlayGames();
+        syncUserProps();
+      }),
+    1500,
+  );
+}
 
 native.appVersion().then((v) => {
   if (v) document.getElementById('app-version').textContent = ` · v${v}`;

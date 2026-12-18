@@ -66,6 +66,11 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation "com.google.android.gms:play-services-games-v2:$playGamesVersion"
+    // Game statistics and crash reports (AnalyticsPlugin). Without
+    // google-services.json Firebase never starts and the plugin does nothing.
+    implementation platform("com.google.firebase:firebase-bom:$firebaseBomVersion")
+    implementation "com.google.firebase:firebase-analytics"
+    implementation "com.google.firebase:firebase-crashlytics"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
@@ -75,11 +80,13 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+// Firebase (Analytics + Crashlytics) is configured by google-services.json,
+// which CI writes from the GOOGLE_SERVICES_JSON secret. Both plugins are
+// applied together: Crashlytics stops the app at launch if Firebase is set up
+// without its build id, and without the file neither is needed.
+if (file('google-services.json').exists() && file('google-services.json').text.trim()) {
+    apply plugin: 'com.google.gms.google-services'
+    apply plugin: 'com.google.firebase.crashlytics'
+} else {
+    logger.lifecycle("google-services.json not found: building without Firebase (no analytics or crash reports)")
 }

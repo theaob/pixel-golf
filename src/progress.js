@@ -83,6 +83,7 @@ function fresh() {
     streakSaved: null, // date key of the last missed day an ad rescued
     adsRemoved: false,
     reminders: { asked: false, enabled: false },
+    shareStats: true, // "Share anonymous stats" (Android analytics and crash reports)
   };
 }
 
@@ -119,6 +120,12 @@ export function createProgress(storage) {
   } catch {}
 
   const listeners = new Set();
+  // Coin movements, for game statistics: fn({ delta, source, item }).
+  const coinListeners = new Set();
+  function moveCoins(delta, source, item) {
+    data.coins += delta;
+    for (const fn of coinListeners) fn({ delta, source, item });
+  }
   function persist() {
     try {
       storage.setItem(SAVE_KEY, JSON.stringify(data));
@@ -132,6 +139,9 @@ export function createProgress(storage) {
     },
     onChange(fn) {
       listeners.add(fn);
+    },
+    onCoins(fn) {
+      coinListeners.add(fn);
     },
     replace(raw) {
       // Used to restore from a native backup copy (which may be an older format).
@@ -161,15 +171,15 @@ export function createProgress(storage) {
       if (strokes === 1 && !pickedUp) coins += 10;
       const bonus = Math.round(coins * (api.club().coinBonus || 0));
       coins += bonus;
-      data.coins += coins;
+      if (coins) moveCoins(coins, 'hole');
       data.stats.holes += 1;
       if (!pickedUp && strokes === 1) data.stats.aces += 1;
       if (!pickedUp && strokes < par) data.stats.underPar += 1;
       persist();
       return { stars, prevStars, coins };
     },
-    addCoins(n) {
-      data.coins += n;
+    addCoins(n, source = 'bonus') {
+      moveCoins(n, source);
       persist();
     },
     // In-memory counter; saved with the next persisted change.
@@ -215,7 +225,7 @@ export function createProgress(storage) {
       let coins = 15 + 3 * Math.min(streak - 1, 10);
       if (strokes < par) coins += 5;
       if (strokes === 1) coins += 15;
-      data.coins += coins;
+      moveCoins(coins, 'daily');
       persist();
       return { first: true, coins, streak };
     },
@@ -243,7 +253,7 @@ export function createProgress(storage) {
       if (api.freeCoinsLeft(today) <= 0) return 0;
       if (data.adsDay.key !== today) data.adsDay = { key: today, freeCoins: 0 };
       data.adsDay.freeCoins += 1;
-      data.coins += FREE_COINS_AD.amount;
+      moveCoins(FREE_COINS_AD.amount, 'free_coins_ad');
       persist();
       return FREE_COINS_AD.amount;
     },
@@ -260,7 +270,7 @@ export function createProgress(storage) {
     buyClub(id) {
       const club = CLUBS.find((c) => c.id === id);
       if (!club || api.ownsClub(id) || data.coins < club.price) return false;
-      data.coins -= club.price;
+      moveCoins(-club.price, 'shop', `clubs:${id}`);
       data.clubs.owned.push(id);
       data.clubs.equipped = id;
       persist();
@@ -279,7 +289,7 @@ export function createProgress(storage) {
       const streak = data.gift.lastKey === addDays(today, -1) ? data.gift.streak + 1 : 1;
       const coins = 5 + 3 * Math.min(streak - 1, 5);
       data.gift = { lastKey: today, streak };
-      data.coins += coins;
+      moveCoins(coins, 'gift');
       persist();
       return coins;
     },
@@ -314,7 +324,7 @@ export function createProgress(storage) {
     buyItem(cat, id) {
       const it = api.item(cat, id);
       if (!it || it.award || api.ownsItem(cat, id) || data.coins < it.price) return false;
-      data.coins -= it.price;
+      moveCoins(-it.price, 'shop', `${cat}:${id}`);
       api.slot(cat).owned.push(id);
       api.slot(cat).equipped = id;
       persist();
@@ -355,7 +365,7 @@ export function createProgress(storage) {
         if (v < goal) continue;
         data.awards.push(a.id);
         if (a.reward && !api.ownsItem(a.reward.cat, a.reward.id)) api.slot(a.reward.cat).owned.push(a.reward.id);
-        if (a.coins) data.coins += a.coins;
+        if (a.coins) moveCoins(a.coins, 'award', a.id);
         earned.push(a);
       }
       if (earned.length) persist();
@@ -363,6 +373,10 @@ export function createProgress(storage) {
     },
 
     // ---- settings
+    setShareStats(on) {
+      data.shareStats = !!on;
+      persist();
+    },
     setReminders(enabled) {
       data.reminders = { asked: true, enabled };
       persist();
