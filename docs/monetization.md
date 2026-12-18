@@ -28,21 +28,35 @@ first time and 10 for a hole-in-one. The daily hole pays 15–45 coins depending
 on streak length, plus bonuses for beating par (+5) or a hole-in-one (+15),
 and the daily gift pays 5–20. Awards add 570 coins in total. Everything in the
 shop costs about 6,500 coins, while a first full run through every course and
-star pays roughly 2,000 (about 4,000 with double-coins ads). So the cheaper
-clubs and skins still come quickly, but the Golden club and a full collection
-take dailies and replays. Every rewarded "double coins" view adds the same
-amount again, so players who choose ads progress noticeably faster.
+star pays roughly 2,000 (about 4,400–4,700 with coin multiplier ads). So the
+cheaper clubs and skins still come quickly, but the Golden club and a full
+collection take dailies and replays. Every rewarded coin multiplier view adds
+the same amount again (X2) or twice again (X3), so players who choose ads
+progress noticeably faster.
 These numbers are starting points to tune with real data.
 
 ## Rewarded ads (opt-in)
 
 | Placement | Where | Reward | Limit |
 | --- | --- | --- | --- |
-| **Double coins** | after every hole and after the daily hole | coins earned again | once per hole |
+| **Coin multiplier** | after every hole and after the daily hole | coins earned again (X2) or twice again (X3) | once per hole |
 | **Mulligan** | HUD undo button, after a shot | retake the last shot (stroke and any water penalty removed) | once per hole |
 | **Try a club** | Pro Shop, clubs tab | use any club for the next round | unlimited |
 | **Save streak** | title screen, only after missing exactly one day | daily streak restored | once per missed day |
 | **Free coins** | Pro Shop | +15 coins | 3 per day |
+
+### Coin multiplier slider
+
+The multiplier offer is a small timing game (`src/multiplier.js`, tested in
+`tests/multiplier.test.js`). A needle sweeps back and forth over an
+**X2 | X3 | X2** bar at a steady speed (one pass in 0.8 s); the gold X3 zone
+is the middle 16%. One tap on "WATCH AD" stops the needle, locks the
+multiplier and plays the ad. If the ad is cancelled or doesn't load, the
+needle starts again and nothing is paid. It's fair: the needle never avoids
+X3, so a random tap lands there 16% of the time and good timing maybe 35–45%,
+for an average of about X2.2–X2.35 against the old flat X2. The multiplier
+applies to everything the hole paid, including the Golden club's +25%. The
+Pro Shop's free-coins ad stays a flat +15.
 
 These placements line up with the moments a player most wants something:
 just after a great hole (double), just after a bad shot (mulligan), when

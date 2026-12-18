@@ -17,6 +17,7 @@ import { createAds } from './ads.js';
 import { createPlayGames, isIncremental } from './playgames.js';
 import { ICONS, stars as starIcons } from './icons.js';
 import { themeFor } from './themes.js';
+import { createMultiSlider } from './multiplier.js';
 import { createPlanner, distanceField } from './demo.js';
 
 const DIFFICULTY = ['', 'EASY', 'MEDIUM', 'HARD', 'EXPERT'];
@@ -386,9 +387,8 @@ function holeFinished(pickedUp = false) {
     }
     showBanner(pickedUp ? 'PICKED UP' : resultName(strokes, par), sub, 0);
     $('btn-next').classList.remove('hidden');
-    const canDouble = ads.available && reward && reward.coins > 0;
-    $('btn-double').classList.toggle('hidden', !canDouble);
-    if (canDouble) $('btn-double').innerHTML = `${ICONS.play} WATCH AD: +${reward.coins} ${ICONS.coin}`;
+    if (ads.available && reward && reward.coins > 0) holeMulti.show(reward.coins);
+    else holeMulti.hide();
     $('btn-next').textContent = course.daily
       ? 'RESULTS'
       : game.single != null
@@ -404,7 +404,7 @@ function holeFinished(pickedUp = false) {
 async function nextHole() {
   sfx.click();
   $('btn-next').classList.add('hidden');
-  $('btn-double').classList.add('hidden');
+  holeMulti.hide();
   $('btn-retry').classList.add('hidden');
   hideBanner();
   if (game.single != null) {
@@ -468,8 +468,8 @@ function showDailyResult() {
   $('daily-streak').innerHTML = `${ICONS.flame}${streak}`;
   $('daily-coins').innerHTML = res.first ? `${ICONS.coin}+${res.coins}` : '-';
   game.dailyReward = res.first ? res.coins : 0;
-  $('btn-daily-double').classList.toggle('hidden', !(ads.available && game.dailyReward > 0));
-  $('btn-daily-double').innerHTML = `${ICONS.play} WATCH AD: +${game.dailyReward} ${ICONS.coin}`;
+  if (ads.available && game.dailyReward > 0) dailyMulti.show(game.dailyReward);
+  else dailyMulti.hide();
   $('daily-next').textContent = `NEXT DAILY HOLE IN ${untilMidnight()}`;
   game.shareText =
     `The AoB's Pixel Golf Daily #${n} ⛳\n${level.name} · Par ${level.par}\n` +
@@ -987,7 +987,8 @@ function showTitle() {
   hideBanner();
   $('btn-next').classList.add('hidden');
   $('btn-retry').classList.add('hidden');
-  $('btn-double').classList.add('hidden');
+  holeMulti.hide();
+  dailyMulti.hide();
   $('hud').classList.add('hidden');
   $('screen-title').classList.remove('hidden');
   refreshTitle();
@@ -1492,25 +1493,38 @@ bind('btn-save-streak', async () => {
   }
   refreshTitle();
 });
-bind('btn-double', async () => {
-  const r = game.lastReward;
-  if (!r || !r.coins) return;
-  if (await watchAd()) {
-    progress.addCoins(r.coins);
-    toast(`+${r.coins} ${ICONS.coin} BONUS!`);
-    game.lastReward = null;
-    $('btn-double').classList.add('hidden');
-  }
+// Coin multiplier sliders (X2 / X3) on the hole banner and the daily result.
+const multiLabel = (m, bonus) => `${ICONS.play} WATCH AD: X${m} +${bonus} ${ICONS.coin}`;
+async function claimMulti(m, bonus) {
+  sfx.unlock();
+  sfx.tone(m === 3 ? 988 : 660, 0.12, { vol: 0.18 });
+  if (!(await watchAd())) return false;
+  progress.addCoins(bonus);
+  if (m === 3) sfx.fanfare(true);
+  toast(`X${m}! +${bonus} ${ICONS.coin} BONUS!`);
+  return true;
+}
+const holeMulti = createMultiSlider($('hole-multi'), $('btn-double'), {
+  label: multiLabel,
+  async claim(m, bonus) {
+    if (!game.lastReward?.coins) return false;
+    const ok = await claimMulti(m, bonus);
+    if (ok) game.lastReward = null;
+    return ok;
+  },
 });
-bind('btn-daily-double', async () => {
-  if (!game.dailyReward) return;
-  if (await watchAd()) {
-    progress.addCoins(game.dailyReward);
-    $('daily-coins').innerHTML = `${ICONS.coin}+${game.dailyReward * 2}`;
-    toast(`+${game.dailyReward} ${ICONS.coin} BONUS!`);
-    game.dailyReward = 0;
-    $('btn-daily-double').classList.add('hidden');
-  }
+const dailyMulti = createMultiSlider($('daily-multi'), $('btn-daily-double'), {
+  label: multiLabel,
+  async claim(m, bonus) {
+    const base = game.dailyReward;
+    if (!base) return false;
+    const ok = await claimMulti(m, bonus);
+    if (ok) {
+      $('daily-coins').innerHTML = `${ICONS.coin}+${base * m}`;
+      game.dailyReward = 0;
+    }
+    return ok;
+  },
 });
 bind('btn-undo', async () => {
   if (!game.preShot || game.mulliganUsed || !canAim()) return;
@@ -1597,7 +1611,7 @@ bind('btn-holes-close', () => {
 });
 bind('btn-retry', () => {
   $('btn-next').classList.add('hidden');
-  $('btn-double').classList.add('hidden');
+  holeMulti.hide();
   $('btn-retry').classList.add('hidden');
   hideBanner();
   startHole(game.single);
