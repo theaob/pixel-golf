@@ -120,7 +120,7 @@ All ids live in [`playgames.json`](playgames.json) and aren't secret:
 Play Console setup (Grow users → Play Games Services → Setup and management → Configuration):
 
 1. **Credentials:** add an Android credential for package `com.onurbaykal.pixelgolf` with the **upload key** SHA-1 (CI's debug APKs and the AAB are signed with it), and a second one with the **app signing key** SHA-1 from *Test and release → App integrity* (copies installed from Google Play). Without a credential matching the installed copy's signature, sign-in fails silently.
-2. **Achievements / Leaderboards:** create them, then copy their ids into `playgames.json`. The awards' names and descriptions in `src/unlockables.js` work as achievement text.
+2. **Achievements / Leaderboards:** [`docs/play-games.md`](docs/play-games.md) lists all 16 achievements and both leaderboards. `bash scripts/play-games/build.sh` builds a zip that Play Console's *Import achievements* takes as is (CSV plus icons). Then copy the ids into `playgames.json`.
 3. **Testers:** until the configuration is published, only accounts listed under *Testers* can sign in.
 
 (store/README.md) has the listing text, icon, feature graphic, screenshots and the answers for Play Console's content rating, data safety and ads forms, plus the console steps.

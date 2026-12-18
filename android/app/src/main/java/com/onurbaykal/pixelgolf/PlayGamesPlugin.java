@@ -66,6 +66,26 @@ public class PlayGamesPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setSteps(PluginCall call) {
+        String id = call.getString("id");
+        Integer steps = call.getInt("steps");
+        if (id == null || id.isEmpty() || steps == null || steps < 1) {
+            call.reject("id and steps (>= 1) are required");
+            return;
+        }
+        // Incremental achievements only. Play keeps the highest value sent and
+        // unlocks once it reaches the achievement's step count. Rejects on a
+        // standard achievement so the game can fall back to unlock().
+        PlayGames.getAchievementsClient(getActivity()).setStepsImmediate(id, steps)
+            .addOnSuccessListener(unlocked -> {
+                JSObject res = new JSObject();
+                res.put("unlocked", unlocked);
+                call.resolve(res);
+            })
+            .addOnFailureListener(e -> call.reject(e.getMessage()));
+    }
+
+    @PluginMethod
     public void submitScore(PluginCall call) {
         String id = call.getString("id");
         Long score = call.getLong("score");

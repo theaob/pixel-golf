@@ -3,3 +3,4 @@ dist
 .DS_Store
 _site
 scripts/store-art/out/
+scripts/play-games/out/
