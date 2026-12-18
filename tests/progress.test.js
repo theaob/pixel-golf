@@ -30,13 +30,13 @@ assert.equal(starsFor(10, 3, true), 0);
   const p = createProgress(s);
   const r = p.recordHole('front:0', 1, 2);
   assert.equal(r.stars, 3);
-  assert.equal(r.coins, 3 * 2 + 3 * 10 + 15);
+  assert.equal(r.coins, 3 * 2 + 3 * 5 + 10);
   const r2 = p.recordHole('front:0', 2, 2); // worse: no new star bonus
   assert.equal(r2.coins, 4);
   assert.equal(p.bestFor('front:0'), 1);
   assert.equal(p.courseStars('front', [{ par: 2 }, { par: 3 }]), 3);
   assert.equal(p.buy('gold'), false); // too expensive
-  assert.equal(p.data.coins, 55);
+  assert.equal(p.data.coins, 35);
   assert.equal(p.buy('sunny'), false); // costs 60
   p.data.coins = 1000;
   assert.equal(p.buy('gold'), true);
@@ -52,10 +52,10 @@ assert.equal(starsFor(10, 3, true), 0);
 // Daily gift grows with consecutive days and resets after a gap.
 {
   const p = createProgress(mem());
-  assert.equal(p.claimGift('2026-12-01'), 10);
+  assert.equal(p.claimGift('2026-12-01'), 5);
   assert.equal(p.claimGift('2026-12-01'), 0);
-  assert.equal(p.claimGift('2026-12-02'), 15);
-  assert.equal(p.claimGift('2026-12-04'), 10);
+  assert.equal(p.claimGift('2026-12-02'), 8);
+  assert.equal(p.claimGift('2026-12-04'), 5);
 }
 
 // Keeps best rounds from the first versions, as 9-hole legacy rounds.
@@ -125,15 +125,15 @@ console.log('progress: ok');
   p.addCoins(2000);
   assert.equal(p.buyClub('golden'), true);
   assert.equal(p.club().id, 'golden');
-  const r = p.recordHole('frost:0', 3, 3); // 2 stars: 4 + 20 = 24, +25% = 30
-  assert.equal(r.coins, 30);
+  const r = p.recordHole('frost:0', 3, 3); // 2 stars: 4 + 10 = 14, +25% = 18
+  assert.equal(r.coins, 18);
   p.trialClub = 'bruiser';
   assert.equal(p.club().power, CLUBS.find((c) => c.id === 'bruiser').power);
   p.trialClub = null;
   assert.equal(p.equipClub('scout'), false); // not owned
-  for (let i = 0; i < 5; i++) assert.equal(p.claimFreeCoins('2026-12-01'), 25);
+  for (let i = 0; i < 3; i++) assert.equal(p.claimFreeCoins('2026-12-01'), 15);
   assert.equal(p.claimFreeCoins('2026-12-01'), 0);
-  assert.equal(p.freeCoinsLeft('2026-12-02'), 5);
+  assert.equal(p.freeCoinsLeft('2026-12-02'), 3);
 
   p.recordDaily('2026-12-01', 3, 3);
   p.recordDaily('2026-12-02', 3, 3);

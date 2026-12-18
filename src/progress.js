@@ -43,7 +43,7 @@ export const CLUBS = [
 ];
 
 // Daily caps for rewarded ads that hand out coins directly.
-export const FREE_COINS_AD = { amount: 25, perDay: 5 };
+export const FREE_COINS_AD = { amount: 15, perDay: 3 };
 
 // Stars for a finished hole: 3 under par, 2 at par, 1 otherwise, 0 if picked up.
 export function starsFor(strokes, par, pickedUp = false) {
@@ -157,8 +157,8 @@ export function createProgress(storage) {
       const stars = starsFor(strokes, par, pickedUp);
       if (!pickedUp && (data.holes[holeId] == null || strokes < data.holes[holeId])) data.holes[holeId] = strokes;
       let coins = stars * 2;
-      if (stars > prevStars) coins += (stars - prevStars) * 10; // first-time star bonus
-      if (strokes === 1 && !pickedUp) coins += 15;
+      if (stars > prevStars) coins += (stars - prevStars) * 5; // first-time star bonus
+      if (strokes === 1 && !pickedUp) coins += 10;
       const bonus = Math.round(coins * (api.club().coinBonus || 0));
       coins += bonus;
       data.coins += coins;
@@ -212,9 +212,9 @@ export function createProgress(storage) {
       // Keep the history small.
       const keys = Object.keys(data.daily.results).sort();
       for (const k of keys.slice(0, Math.max(0, keys.length - 400))) delete data.daily.results[k];
-      let coins = 25 + 5 * Math.min(streak - 1, 10);
-      if (strokes < par) coins += 10;
-      if (strokes === 1) coins += 25;
+      let coins = 15 + 3 * Math.min(streak - 1, 10);
+      if (strokes < par) coins += 5;
+      if (strokes === 1) coins += 15;
       data.coins += coins;
       persist();
       return { first: true, coins, streak };
@@ -277,7 +277,7 @@ export function createProgress(storage) {
     claimGift(today) {
       if (data.gift.lastKey === today) return 0;
       const streak = data.gift.lastKey === addDays(today, -1) ? data.gift.streak + 1 : 1;
-      const coins = 10 + 5 * Math.min(streak - 1, 6);
+      const coins = 5 + 3 * Math.min(streak - 1, 5);
       data.gift = { lastKey: today, streak };
       data.coins += coins;
       persist();

@@ -85,15 +85,15 @@ export const AWARDS = [
   { id: 'holes-100', name: 'VETERAN', desc: 'FINISH 100 HOLES', stat: 'holes', goal: 100, reward: { cat: 'balls', id: 'veteran' } },
   { id: 'aces-10', name: 'ACE MACHINE', desc: 'GET 10 HOLES-IN-ONE', stat: 'aces', goal: 10, reward: { cat: 'balls', id: 'disco' } },
   { id: 'stars-50', name: 'STARGAZER', desc: 'COLLECT 50 STARS', stat: 'stars', goal: 50, reward: { cat: 'trails', id: 'sparkle' } },
-  { id: 'stars-all', name: 'ALL THE STARS', desc: 'COLLECT EVERY STAR', stat: 'stars', goal: 'allStars', reward: { cat: 'flags', id: 'crown' }, coins: 500 },
+  { id: 'stars-all', name: 'ALL THE STARS', desc: 'COLLECT EVERY STAR', stat: 'stars', goal: 'allStars', reward: { cat: 'flags', id: 'crown' }, coins: 250 },
   { id: 'streak-7', name: 'ON FIRE', desc: 'REACH A 7-DAY STREAK', stat: 'bestStreak', goal: 7, reward: { cat: 'trails', id: 'fire' } },
-  { id: 'streak-30', name: 'UNSTOPPABLE', desc: 'REACH A 30-DAY STREAK', stat: 'bestStreak', goal: 30, reward: { cat: 'flags', id: 'flame' }, coins: 300 },
+  { id: 'streak-30', name: 'UNSTOPPABLE', desc: 'REACH A 30-DAY STREAK', stat: 'bestStreak', goal: 30, reward: { cat: 'flags', id: 'flame' }, coins: 150 },
   { id: 'dailies-10', name: 'REGULAR', desc: 'PLAY 10 DAILY HOLES', stat: 'dailies', goal: 10, reward: { cat: 'trails', id: 'hearts' } },
   { id: 'bumpers-100', name: 'PINBALL WIZARD', desc: 'HIT BUMPERS 100 TIMES', stat: 'bumpers', goal: 100, reward: { cat: 'balls', id: 'chrome' } },
   { id: 'spinners-25', name: 'DIZZY', desc: 'GET HIT BY SPINNERS 25 TIMES', stat: 'spinners', goal: 25, reward: { cat: 'flags', id: 'swirl' } },
   { id: 'splash-20', name: 'SWIMMER', desc: 'FALL IN WATER OR LAVA 20 TIMES', stat: 'splashes', goal: 20, reward: { cat: 'trails', id: 'bubbles' } },
   { id: 'portals-25', name: 'WARP SPEED', desc: 'TRAVEL BY PORTAL 25 TIMES', stat: 'portals', goal: 25, reward: { cat: 'trails', id: 'warp' } },
-  { id: 'all-courses', name: 'GRAND TOUR', desc: 'FINISH A ROUND ON EVERY COURSE', stat: 'coursesDone', goal: 'allCourses', reward: { cat: 'fx', id: 'gold' }, coins: 300 },
+  { id: 'all-courses', name: 'GRAND TOUR', desc: 'FINISH A ROUND ON EVERY COURSE', stat: 'coursesDone', goal: 'allCourses', reward: { cat: 'fx', id: 'gold' }, coins: 150 },
 ];
 
 export const awardById = (id) => AWARDS.find((a) => a.id === id);

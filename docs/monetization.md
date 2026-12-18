@@ -23,13 +23,15 @@ the harder courses that unlock later.
 | Pro | 550 | previews 2 bounces, +10% power, longer line |
 | Golden | 1000 | previews 3 bounces, +15% power, +25% coins |
 
-Earning rates: a hole pays 2–6 coins, plus 10 for each star earned for the
-first time and 15 for a hole-in-one. The daily hole pays 25–75 coins depending
-on streak length, plus bonuses for beating par (+10) or a hole-in-one (+25),
-and the daily gift pays 10–40. First-time star bonuses are the big source early
-on (up to 1,980 coins across all 198 stars), so the cheaper clubs come quickly
-and the Golden club is a longer goal. Every rewarded "double coins" view adds
-the same amount again, so players who choose ads progress noticeably faster.
+Earning rates: a hole pays 2–6 coins, plus 5 for each star earned for the
+first time and 10 for a hole-in-one. The daily hole pays 15–45 coins depending
+on streak length, plus bonuses for beating par (+5) or a hole-in-one (+15),
+and the daily gift pays 5–20. Awards add 570 coins in total. Everything in the
+shop costs about 6,500 coins, while a first full run through every course and
+star pays roughly 2,000 (about 4,000 with double-coins ads). So the cheaper
+clubs and skins still come quickly, but the Golden club and a full collection
+take dailies and replays. Every rewarded "double coins" view adds the same
+amount again, so players who choose ads progress noticeably faster.
 These numbers are starting points to tune with real data.
 
 ## Rewarded ads (opt-in)
@@ -40,7 +42,7 @@ These numbers are starting points to tune with real data.
 | **Mulligan** | HUD undo button, after a shot | retake the last shot (stroke and any water penalty removed) | once per hole |
 | **Try a club** | Pro Shop, clubs tab | use any club for the next round | unlimited |
 | **Save streak** | title screen, only after missing exactly one day | daily streak restored | once per missed day |
-| **Free coins** | Pro Shop | +25 coins | 5 per day |
+| **Free coins** | Pro Shop | +15 coins | 3 per day |
 
 These placements line up with the moments a player most wants something:
 just after a great hole (double), just after a bad shot (mulligan), when
