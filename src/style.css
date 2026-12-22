@@ -7,7 +7,6 @@
   --green: #6cc24a;
   --px: 3px; /* chunky UI pixel */
   --font: 'Jersey 10', ui-monospace, Menlo, monospace;
-  --font-display: 'Pixelify Sans', ui-monospace, Menlo, monospace; /* logo and ribbon */
 }
 
 * {
@@ -343,47 +342,17 @@ button {
   margin: 0;
 }
 
-/* Logo: chunky two-tone letters with a thick ink outline and a drop extrusion,
-   like a sticker. The outline is a stack of drop-shadows so it also wraps the golf ball. */
-h1 {
-  margin: 0 0 24px;
+/* Logo: src/logo.png, drawn by scripts/logo/draw.py. main.js sets the exact width so
+   every logo pixel covers a whole number of screen pixels. */
+.logo {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-weight: normal;
-  line-height: 1;
+  justify-content: center;
+  margin: 0 0 24px;
 }
-.logo-word {
-  display: block;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(56px, 20vw, 84px);
-  line-height: 0.86;
-  letter-spacing: 0.02em;
-  color: transparent;
-  -webkit-background-clip: text;
-  background-clip: text;
-  filter: drop-shadow(4px 0 0 var(--ink)) drop-shadow(-4px 0 0 var(--ink)) drop-shadow(0 4px 0 var(--ink))
-    drop-shadow(0 -4px 0 var(--ink)) drop-shadow(0 6px 0 var(--ink)) drop-shadow(3px 5px 0 rgba(26, 20, 38, 0.35));
-}
-.logo-pixel {
-  background-image: linear-gradient(#ffe9a6 0 30%, #ffd166 30% 62%, #f2a93b 62% 100%);
-  transform: rotate(-2deg);
-}
-.logo-golf {
-  background-image: linear-gradient(#ffffff 0 30%, #fff1d2 30% 62%, #e6cc9a 62% 100%);
-  margin-top: 6px;
-  transform: rotate(1deg);
-}
-/* The O in GOLF is a golf ball drawn on a 14px grid, in the same three bands as the letters.
-   It has no outline of its own: the .logo-word drop-shadows outline it like the letters. */
-.logo-ball {
-  display: inline-block;
-  width: 0.6em;
-  height: 0.6em;
-  margin: 0 0.05em;
-  vertical-align: -0.02em;
-  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' shape-rendering='crispEdges'><path fill='%23ffffff' d='M4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM5 1h1v1h-1zM6 1h1v1h-1zM7 1h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM10 1h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM10 2h1v1h-1zM11 2h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM8 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM12 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1z'/><path fill='%23d9c9a3' d='M5 2h1v1h-1zM9 2h1v1h-1zM3 4h1v1h-1zM7 4h1v1h-1zM11 4h1v1h-1z'/><path fill='%23fff1d2' d='M0 5h1v1h-1zM1 5h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM11 5h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM11 6h1v1h-1zM12 6h1v1h-1zM13 6h1v1h-1zM0 7h1v1h-1zM1 7h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM9 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1zM12 7h1v1h-1zM13 7h1v1h-1zM0 8h1v1h-1zM1 8h1v1h-1zM2 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM9 8h1v1h-1zM10 8h1v1h-1zM12 8h1v1h-1zM13 8h1v1h-1z'/><path fill='%23d4bb85' d='M5 6h1v1h-1zM9 6h1v1h-1zM3 8h1v1h-1zM7 8h1v1h-1zM11 8h1v1h-1z'/><path fill='%23e6cc9a' d='M0 9h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM6 9h1v1h-1zM7 9h1v1h-1zM8 9h1v1h-1zM9 9h1v1h-1zM10 9h1v1h-1zM11 9h1v1h-1zM12 9h1v1h-1zM13 9h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM8 10h1v1h-1zM10 10h1v1h-1zM11 10h1v1h-1zM12 10h1v1h-1zM2 11h1v1h-1zM3 11h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM6 11h1v1h-1zM7 11h1v1h-1zM8 11h1v1h-1zM9 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM4 13h1v1h-1zM5 13h1v1h-1zM6 13h1v1h-1zM7 13h1v1h-1zM8 13h1v1h-1zM9 13h1v1h-1z'/><path fill='%23b8975c' d='M5 10h1v1h-1zM9 10h1v1h-1z'/></svg>") center / contain no-repeat;
+.logo img {
+  flex: none;
+  width: 285px;
+  height: auto;
   image-rendering: pixelated;
 }
 /* Icons in front of button labels, drawn at 3x. */
@@ -399,38 +368,6 @@ h1 {
 }
 .btn-row .btn-icon .px-icon {
   height: 21px;
-}
-
-/* "The AoB's" ribbon: a small tilted orange banner that overlaps the top of the logo. */
-h1 .ribbon {
-  position: relative;
-  z-index: 1;
-  align-self: center;
-  margin-bottom: -6px;
-  transform: rotate(-5deg);
-  text-shadow: none;
-  /* Outline follows the notched shape because the filter runs after the clip-path below. */
-  filter: drop-shadow(3px 0 0 var(--ink)) drop-shadow(-3px 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink))
-    drop-shadow(0 -3px 0 var(--ink)) drop-shadow(0 5px 0 var(--ink));
-}
-h1 .ribbon-body {
-  display: block;
-  font-family: var(--font-display);
-  padding: 8px 24px 7px;
-  font-size: clamp(15px, 5vw, 20px);
-  font-weight: 700;
-  line-height: 1;
-  color: #fff;
-  background: linear-gradient(#f39a4a 0 50%, #e07a2e 50% 100%);
-  box-shadow: inset 0 -3px 0 #b95a1c;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%, 10px 50%);
-  text-shadow:
-    2px 0 0 var(--ink),
-    -2px 0 0 var(--ink),
-    0 2px 0 var(--ink),
-    0 -2px 0 var(--ink),
-    2px 2px 0 var(--ink),
-    0 3px 0 var(--ink);
 }
 
 .subtitle,

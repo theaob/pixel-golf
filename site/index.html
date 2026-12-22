@@ -71,17 +71,8 @@
     .hero-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; }
     .brand { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
     .brand img { width: 72px; height: 72px; border: var(--px) solid var(--ink); }
-    .logo {
-      font-family: var(--mono);
-      font-weight: 900;
-      font-size: clamp(44px, 9vw, 84px);
-      line-height: .95;
-      margin: 0;
-      color: var(--accent);
-      text-shadow: 4px 4px 0 var(--ink), -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink);
-      letter-spacing: .02em;
-    }
-    .logo span { display: block; color: var(--paper); }
+    .logo { margin: 0; line-height: 0; }
+    .logo img { width: 456px; max-width: 100%; height: auto; image-rendering: pixelated; }
     .tagline { font-size: 20px; margin: 20px 0 28px; max-width: 34ch; color: var(--paper); }
     .ctas { display: flex; flex-wrap: wrap; gap: 20px 24px; align-items: center; }
     .btn {
@@ -194,7 +185,7 @@
         <div class="brand">
           <img src="icon.svg" width="72" height="72" alt="">
         </div>
-        <h1 class="logo">Pixel<span>Golf</span></h1>
+        <h1 class="logo"><img src="logo.png" width="114" height="80" alt="The AoB's Pixel Golf"></h1>
         <p class="tagline">Cel-shaded, pixel-art mini golf that fits in your thumb. Drag back, let go, and sink it.</p>
         <div class="ctas">
           <a class="btn" href="play/">▶ Play now</a>
