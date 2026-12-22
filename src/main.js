@@ -11,6 +11,7 @@ import { CourseView, createBallMesh, setBallSkin, createClubMesh, setClubColors,
 import { Sfx } from './audio.js';
 import { native } from './native.js';
 import { dailyLevel, dateKey } from './daily.js';
+import { createMapBuilder } from './random-map.js';
 import { cupCourse, cupNumber, cupPoints, cupTimeLeft } from './cup.js';
 import { createGhosts, createRecorder, createPlayer } from './ghost.js';
 import { createProgress, SKINS, CLUBS, CATALOG, FREE_COINS_AD, SAVE_KEY } from './progress.js';
@@ -312,6 +313,7 @@ function loadHole(i) {
 }
 
 function startHole(i) {
+  randomMaps.wanted = false;
   if (game.demo) {
     game.demo = null;
     wearGear();
@@ -321,7 +323,7 @@ function startHole(i) {
   game.preShot = null;
   game.mulliganUsed = false;
   game.recorder = createRecorder();
-  const best = ghosts.enabled && !course.daily ? ghosts.best(holeId(i)) : null;
+  const best = ghosts.enabled && !course.daily && !course.random ? ghosts.best(holeId(i)) : null;
   game.ghost = best && createPlayer(best.shots);
   aim.dir.set(game.course.hole.x - game.course.tee.x, game.course.hole.z - game.course.tee.z).normalize();
   game.state = 'aim';
@@ -331,7 +333,7 @@ function startHole(i) {
   cam.wpp = ov.wpp;
   cam.target.copy(ov.target);
   game.introTimer = 1.6;
-  const title = course.daily ? `DAILY #${course.daily.number}` : course.cup ? `HOLE ${i + 1}/${LEVELS.length}` : `HOLE ${holeNo(i)}`;
+  const title = course.daily ? `DAILY #${course.daily.number}` : course.random ? 'RANDOM MAP' : course.cup ? `HOLE ${i + 1}/${LEVELS.length}` : `HOLE ${holeNo(i)}`;
   const race = best ? `<br><span class="banner-race">RACE YOUR BEST: ${best.strokes}</span>` : '';
   showBanner(title, `${LEVELS[i].name.toUpperCase()}<br>PAR ${LEVELS[i].par}${race}`, 2200);
   setHint(true);
@@ -356,6 +358,37 @@ function startDaily() {
 
 function startCup() {
   newGame(cupCourse(cupNumber()));
+}
+
+// Random maps (experimental): practice only, so no coins, stars or ghost.
+// The next map is built in the background, so it's usually ready when asked for.
+const randomMaps = { builder: null, wanted: false };
+function prepareRandom() {
+  randomMaps.builder ??= createMapBuilder();
+}
+function startRandom() {
+  prepareRandom();
+  const level = randomMaps.builder.level;
+  randomMaps.wanted = !level;
+  if (!level) {
+    if (game.state === 'title') $('random-sub').textContent = 'BUILDING MAP...';
+    else {
+      game.state = 'done'; // hold the old map still
+      showBanner('BUILDING MAP', '', 0);
+    }
+    return;
+  }
+  randomMaps.builder = null;
+  newGame({ id: 'random', name: 'Random Map', firstHole: 1, holes: [level], random: level.random, theme: level.theme });
+}
+// Called every frame; leaves the ball's roll and the player's aim alone.
+function buildRandom() {
+  const { builder, wanted } = randomMaps;
+  if (wanted) {
+    if (builder.step(12) && !game.paused) startRandom();
+  } else if (builder && !builder.level && !aim.active && game.state !== 'roll') builder.step(3);
+  // Get a head start on the next map once this one is under way.
+  if (!builder && course.random && game.state === 'aim' && game.introTimer <= 0) prepareRandom();
 }
 
 // `which` is an index into COURSES or a course object (the daily or the cup).
@@ -392,8 +425,8 @@ function holeFinished(pickedUp = false) {
   game.stateTimer = 0;
   const good = strokes <= par;
   const lockedBefore = COURSES.filter((c) => !isUnlocked(c));
-  if (!pickedUp && !course.daily) ghosts.save(holeId(game.holeIndex), strokes, game.recorder.shots);
-  const reward = course.daily || course.cup ? null : progress.recordHole(holeId(game.holeIndex), strokes, par, pickedUp);
+  if (!pickedUp && !course.daily && !course.random) ghosts.save(holeId(game.holeIndex), strokes, game.recorder.shots);
+  const reward = course.daily || course.cup || course.random ? null : progress.recordHole(holeId(game.holeIndex), strokes, par, pickedUp);
   ads.holeFinished();
   game.lastReward = reward;
   setTimeout(checkAwards, 1200);
@@ -413,12 +446,14 @@ function holeFinished(pickedUp = false) {
     else holeMulti.hide();
     $('btn-next').textContent = course.daily
       ? 'RESULTS'
+      : course.random
+        ? 'NEW MAP'
       : game.single != null
         ? 'HOLE LIST'
         : game.holeIndex === LEVELS.length - 1
           ? 'SCORECARD'
           : 'NEXT HOLE';
-    $('btn-retry').classList.toggle('hidden', game.single == null);
+    $('btn-retry').classList.toggle('hidden', game.single == null && !course.random);
   }, pickedUp ? 100 : 700);
   setHint(false);
 }
@@ -429,6 +464,12 @@ async function nextHole() {
   holeMulti.hide();
   $('btn-retry').classList.add('hidden');
   hideBanner();
+  if (course.random) {
+    endTrial();
+    await ads.maybeInterstitial('hole');
+    startRandom();
+    return;
+  }
   if (game.single != null) {
     endTrial();
     await ads.maybeInterstitial('hole');
@@ -971,9 +1012,10 @@ function powerColor(p) {
 // HUD + screens
 
 function updateHud() {
-  $('hud-hole-label').textContent = course.daily ? 'DAILY' : 'HOLE';
+  $('hud-hole-label').textContent = course.daily ? 'DAILY' : course.random ? 'MAP' : 'HOLE';
   $('hud-hole').textContent = course.daily
     ? `#${course.daily.number}`
+    : course.random ? course.random.code
     : course.cup ? `${game.holeIndex + 1}/${LEVELS.length}` : holeNo(game.holeIndex);
   $('hud-par').textContent = LEVELS[game.holeIndex].par;
   $('hud-strokes').textContent = game.strokes;
@@ -1036,6 +1078,7 @@ function showScorecard(final, isBest, cup = null) {
 }
 
 function showTitle() {
+  randomMaps.wanted = false;
   const keepDemo = game.state === 'title' && game.demo;
   game.state = 'title';
   hideScreens();
@@ -1253,6 +1296,7 @@ function refreshAdButtons() {
 }
 
 function renderCourses() {
+  $('random-sub').textContent = 'A NEW MAP EVERY TIME';
   const stars = totalStars();
   $('courses-stars').innerHTML = `${ICONS.star}${stars}`;
   const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
@@ -1343,6 +1387,7 @@ function holeThumb(c, i) {
 }
 
 function showHoles(ci, focus = null) {
+  randomMaps.wanted = false;
   const c = COURSES[ci];
   game.courseIndex = ci;
   game.state = 'title';
@@ -1542,6 +1587,10 @@ function setPaused(p) {
   $('screen-menu').classList.toggle('hidden', !p);
   $('btn-sound').textContent = `SOUND: ${sfx.enabled ? 'ON' : 'OFF'}`;
   $('btn-ghost').textContent = `GHOST: ${ghosts.enabled ? 'ON' : 'OFF'}`;
+  $('btn-scorecard').classList.toggle('hidden', !!course.random);
+  $('btn-new-map').classList.toggle('hidden', !course.random);
+  $('map-code').classList.toggle('hidden', !course.random);
+  if (course.random) $('map-code').textContent = `MAP CODE ${course.random.code}`;
   $('btn-reminders').classList.toggle('hidden', !native.canRemind);
   $('btn-reminders').textContent = `REMINDERS: ${progress.data.reminders.enabled ? 'ON' : 'OFF'}`;
   if (p) cancelAim();
@@ -1676,8 +1725,15 @@ bind('btn-reminders', async () => {
   }
   $('btn-reminders').textContent = `REMINDERS: ${progress.data.reminders.enabled ? 'ON' : 'OFF'}`;
 });
+bind('btn-random', startRandom);
+bind('btn-new-map', () => {
+  setPaused(false);
+  endTrial();
+  startRandom();
+});
 bind('btn-courses', () => {
   renderCourses();
+  prepareRandom();
   hideScreens();
   $('screen-courses').classList.remove('hidden');
 });
@@ -1694,7 +1750,7 @@ bind('btn-retry', () => {
   holeMulti.hide();
   $('btn-retry').classList.add('hidden');
   hideBanner();
-  startHole(game.single);
+  startHole(game.single ?? 0);
 });
 bind('btn-next', nextHole);
 bind('btn-menu', () => setPaused(!game.paused));
@@ -1897,6 +1953,7 @@ function frame() {
   const dt = Math.min((now - lastFrame) / 1000, 1 / 20);
   lastFrame = now;
   update(dt);
+  buildRandom();
   pixel.render(scene, camera);
 }
 
@@ -1918,7 +1975,7 @@ document.addEventListener(
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 // Debug hook for automated tests.
-window.__pixelGolf = { cam, aim, game, progress, ghosts, startDaily, startCup, showTitle, COURSES, shootAt: (dx, dz, p) => { aim.dir.set(dx, dz).normalize(); aim.power = p; takeShot(); }, startHole, newGame };
+window.__pixelGolf = { cam, aim, game, progress, ghosts, randomMaps, startRandom, createMapBuilder, startDaily, startCup, showTitle, COURSES, shootAt: (dx, dz, p) => { aim.dir.set(dx, dz).normalize(); aim.power = p; takeShot(); }, startHole, newGame };
 
 showTitle();
 frame();

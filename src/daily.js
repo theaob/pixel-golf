@@ -23,7 +23,7 @@ export function addDays(key, n) {
   return dateKey(new Date(y, m - 1, d + n));
 }
 
-function rng(seed) {
+export function rng(seed) {
   // mulberry32
   let a = seed >>> 0;
   return () => {
@@ -35,7 +35,7 @@ function rng(seed) {
   };
 }
 
-function hash(str) {
+export function hash(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
   return h >>> 0;
@@ -43,6 +43,12 @@ function hash(str) {
 
 const NAMES_A = ['Sunny', 'Mossy', 'Windy', 'Lucky', 'Pebble', 'Cosy', 'Breezy', 'Maple', 'Clover', 'Misty', 'Copper', 'Velvet'];
 const NAMES_B = ['Bend', 'Drift', 'Hollow', 'Lane', 'Loop', 'Ridge', 'Nook', 'Trail', 'Meadow', 'Gully', 'Steps', 'Cove'];
+
+// Two-word hole name for a seed number.
+export function holeName(base) {
+  const r = rng(base ^ 0x9e3779b9);
+  return `${NAMES_A[Math.floor(r() * NAMES_A.length)]} ${NAMES_B[Math.floor(r() * NAMES_B.length)]}`;
+}
 
 const W = 9;
 const H = 14;
@@ -285,9 +291,8 @@ export function generateHole(seed) {
     level = attempt(rng(base + i * 7919));
     if (level && !isConnected(level)) level = null;
   }
-  const r = rng(base ^ 0x9e3779b9);
   return {
-    name: `${NAMES_A[Math.floor(r() * NAMES_A.length)]} ${NAMES_B[Math.floor(r() * NAMES_B.length)]}`,
+    name: holeName(base),
     par: level.par,
     map: level.map,
     heights: level.heights,
