@@ -599,7 +599,9 @@ h1 .ribbon-body {
 .panel-head.awards { --head: #8a5fd0; }
 .panel-head.shop { --head: #e07a2e; }
 .panel-head.cup { --head: #1c95a1; }
+.panel-head.report { --head: #c8463c; }
 .panel-head.pause,
+.panel-head.report,
 .panel-head.daily {
   justify-content: center;
   margin: -20px -20px 16px;
@@ -1408,4 +1410,53 @@ tr.total td {
 }
 .daily-sub .px-icon {
   margin: -4px 6px -2px 0;
+}
+
+/* ---------- Random map rating and report ---------- */
+#map-rate {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 122px);
+  text-align: center;
+  color: var(--paper);
+  text-shadow:
+    2px 0 0 var(--ink),
+    -2px 0 0 var(--ink),
+    0 2px 0 var(--ink),
+    0 -2px 0 var(--ink);
+}
+#map-rate-label {
+  margin: 0;
+  font-size: 27px;
+}
+#map-stars {
+  display: flex;
+  justify-content: center;
+}
+#map-stars button {
+  padding: 6px 5px;
+  background: none;
+  pointer-events: auto;
+}
+#map-stars .px-icon {
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+.link-btn {
+  padding: 10px 14px;
+  font-size: 22px;
+  color: inherit;
+  text-shadow: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  background: none;
+  pointer-events: auto;
+}
+#report-code {
+  margin-top: 10px;
+}
+#report-list .btn {
+  font-size: 25px;
 }

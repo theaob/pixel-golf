@@ -55,7 +55,7 @@ Expected result: **Everyone / PEGI 3 / USK 0**.
 
 **Government app / financial features / health / news:** No to all.
 
-**Data safety:** the game itself collects nothing and has no servers. Everything declared comes from the Google Mobile Ads SDK, per [Google's AdMob data disclosure](https://developers.google.com/admob/android/privacy/play-data-disclosure), which says the SDK "collects and shares" these types for advertising, analytics and fraud prevention.
+**Data safety:** the game has no servers. The only thing it collects itself is the optional random map feedback described below. Everything else declared here comes from the Google Mobile Ads SDK, per [Google's AdMob data disclosure](https://developers.google.com/admob/android/privacy/play-data-disclosure), which says the SDK "collects and shares" these types for advertising, analytics and fraud prevention.
 
 | Question | Answer |
 | --- | --- |
@@ -80,6 +80,12 @@ Data types (mark each **Collected** and **Shared**, processing not ephemeral, co
 | App activity | Other actions (achievements, scores) | Collected | App functionality |
 
 With Play Games added, answer the deletion question with: players can delete their Play Games profile and game data in the Play Games app or their Google Account.
+
+**Random map ratings and reports** (only once `feedback.json` is filled in, see [`docs/map-feedback.md`](../docs/map-feedback.md)). Sent to a Google Form when the player taps a rating or a problem, with no name or ID.
+
+| Category | Data type | Collected / shared | Purpose |
+| --- | --- | --- | --- |
+| App activity | Other actions (map ratings and reports) | Collected, optional | Analytics |
 
 Do **not** declare financial info, contacts, photos, files, messages or precise location. The app has none of them.
 

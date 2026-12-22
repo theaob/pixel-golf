@@ -46,6 +46,11 @@
           <div class="multi-bar" aria-hidden="true"><span class="multi-x2">X2</span><span class="multi-x3">X3</span><span class="multi-x2">X2</span><i class="multi-needle"></i></div>
           <button id="btn-double" class="btn ad"></button>
         </div>
+        <div id="map-rate" class="hidden">
+          <p id="map-rate-label">RATE THIS MAP</p>
+          <div id="map-stars" role="group" aria-labelledby="map-rate-label"></div>
+          <button id="btn-report-end" class="link-btn">REPORT A PROBLEM</button>
+        </div>
         <div class="end-buttons">
           <button id="btn-retry" class="btn ghost hidden">RETRY</button>
           <button id="btn-next" class="btn big hidden">NEXT HOLE</button>
@@ -101,11 +106,21 @@
           <div class="btn-row">
             <button id="btn-sound" class="btn">SOUND: ON</button>
             <button id="btn-ghost" class="btn">GHOST: ON</button>
+            <button id="btn-report" class="btn hidden">REPORT MAP</button>
           </div>
           <button id="btn-reminders" class="btn hidden">REMINDERS: OFF</button>
           <button id="btn-privacy" class="btn ghost hidden">PRIVACY OPTIONS</button>
           <button id="btn-quit" class="btn ghost">QUIT</button>
           <p class="legal-links"><a href="https://theaob.github.io/pixel-golf/privacy.html" target="_blank" rel="noopener">PRIVACY</a> · <a href="https://theaob.github.io/pixel-golf/terms.html" target="_blank" rel="noopener">TERMS</a></p>
+        </div>
+      </div>
+
+      <div id="screen-report" class="screen hidden">
+        <div class="panel">
+          <header class="panel-head report"><h2>REPORT MAP</h2></header>
+          <p class="holes-meta" id="report-code"></p>
+          <div id="report-list"></div>
+          <button id="btn-report-close" class="btn ghost">BACK</button>
         </div>
       </div>
 

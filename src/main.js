@@ -12,6 +12,7 @@ import { Sfx } from './audio.js';
 import { native } from './native.js';
 import { dailyLevel, dateKey } from './daily.js';
 import { createMapBuilder } from './random-map.js';
+import { createFeedback, PROBLEMS } from './feedback.js';
 import { cupCourse, cupNumber, cupPoints, cupTimeLeft } from './cup.js';
 import { createGhosts, createRecorder, createPlayer } from './ghost.js';
 import { createProgress, SKINS, CLUBS, CATALOG, FREE_COINS_AD, SAVE_KEY } from './progress.js';
@@ -63,6 +64,17 @@ const ads = createAds({
   mock: import.meta.env.DEV || new URLSearchParams(location.search).get('ads') === 'mock',
 });
 ads.init().then(() => refreshAdButtons());
+
+// Random map ratings and reports. `?feedback=mock` shows them without a form
+// and logs what would be sent.
+let appVersion = '';
+const feedback = createFeedback({
+  storage,
+  ...(import.meta.env.DEV || new URLSearchParams(location.search).get('feedback') === 'mock'
+    ? { available: true, send: async (item) => console.log('feedback', JSON.stringify(item)) }
+    : {}),
+});
+feedback.flush({ all: true });
 
 // ---------------------------------------------------------------------------
 // Renderer, scene, camera
@@ -319,6 +331,7 @@ function startHole(i) {
     wearGear();
   }
   game.sinkAnim = 0;
+  hideMapRating();
   loadHole(i);
   game.preShot = null;
   game.mulliganUsed = false;
@@ -391,6 +404,37 @@ function buildRandom() {
   if (!builder && course.random && game.state === 'aim' && game.introTimer <= 0) prepareRandom();
 }
 
+// What a rating or report says about the map besides its code. The version
+// matters: a new generator can build another map from the same code.
+function mapDetails() {
+  const outcome = game.state === 'sunk' ? (game.pickedUp ? 'picked up' : 'holed out') : 'still playing';
+  return `${course.theme}, par ${game.course.par}, shots ${game.strokes}, ${outcome}, ${native.isNative ? 'android' : 'web'} ${appVersion}`.trim();
+}
+function showMapRating() {
+  if (!feedback.available || !course.random) return;
+  const { code } = course.random;
+  const given = feedback.ratingFor(code);
+  $('map-rate-label').textContent = given ? 'THANKS!' : 'RATE THIS MAP';
+  $('map-stars').innerHTML = [1, 2, 3, 4, 5]
+    .map((n) => `<button data-stars="${n}" aria-label="${n} star${n > 1 ? 's' : ''}" aria-pressed="${n === given}">${n <= given ? ICONS.star : ICONS.starEmpty}</button>`)
+    .join('');
+  $('map-rate').classList.remove('hidden');
+}
+function hideMapRating() {
+  $('map-rate').classList.add('hidden');
+}
+function showReport() {
+  $('report-code').textContent = `MAP CODE ${course.random.code}`;
+  $('report-list').innerHTML = PROBLEMS.map((p) => `<button class="btn" data-problem="${p.id}">${p.label}</button>`).join('');
+  hideScreens();
+  $('screen-report').classList.remove('hidden');
+}
+// Back to where the report was opened: the pause menu or the finished map.
+function closeReport() {
+  $('screen-report').classList.add('hidden');
+  if (game.paused) $('screen-menu').classList.remove('hidden');
+}
+
 // `which` is an index into COURSES or a course object (the daily or the cup).
 // `single` plays just that hole (practice from the hole list).
 function newGame(which = 0, single = null) {
@@ -421,6 +465,7 @@ function holeFinished(pickedUp = false) {
   const par = game.course.par;
   const strokes = pickedUp ? MAX_STROKES : game.strokes;
   game.scores[game.holeIndex] = strokes;
+  game.pickedUp = pickedUp;
   game.state = 'sunk';
   game.stateTimer = 0;
   const good = strokes <= par;
@@ -454,6 +499,7 @@ function holeFinished(pickedUp = false) {
           ? 'SCORECARD'
           : 'NEXT HOLE';
     $('btn-retry').classList.toggle('hidden', game.single == null && !course.random);
+    showMapRating();
   }, pickedUp ? 100 : 700);
   setHint(false);
 }
@@ -463,6 +509,7 @@ async function nextHole() {
   $('btn-next').classList.add('hidden');
   holeMulti.hide();
   $('btn-retry').classList.add('hidden');
+  hideMapRating();
   hideBanner();
   if (course.random) {
     endTrial();
@@ -1085,6 +1132,7 @@ function showTitle() {
   hideBanner();
   $('btn-next').classList.add('hidden');
   $('btn-retry').classList.add('hidden');
+  hideMapRating();
   holeMulti.hide();
   dailyMulti.hide();
   $('hud').classList.add('hidden');
@@ -1589,6 +1637,10 @@ function setPaused(p) {
   $('btn-ghost').textContent = `GHOST: ${ghosts.enabled ? 'ON' : 'OFF'}`;
   $('btn-scorecard').classList.toggle('hidden', !!course.random);
   $('btn-new-map').classList.toggle('hidden', !course.random);
+  // Random maps have no ghost, so the report button takes its place.
+  const canReport = !!course.random && feedback.available;
+  $('btn-report').classList.toggle('hidden', !canReport);
+  $('btn-ghost').classList.toggle('hidden', canReport);
   $('map-code').classList.toggle('hidden', !course.random);
   if (course.random) $('map-code').textContent = `MAP CODE ${course.random.code}`;
   $('btn-reminders').classList.toggle('hidden', !native.canRemind);
@@ -1730,6 +1782,23 @@ bind('btn-new-map', () => {
   setPaused(false);
   endTrial();
   startRandom();
+});
+bind('btn-report', showReport);
+bind('btn-report-end', showReport);
+bind('btn-report-close', closeReport);
+$('map-stars').addEventListener('click', (e) => {
+  const n = Number(e.target.closest('[data-stars]')?.dataset.stars);
+  if (!n || !feedback.rate(course.random.code, n, mapDetails())) return;
+  sfx.click();
+  showMapRating();
+});
+$('report-list').addEventListener('click', (e) => {
+  const id = e.target.closest('[data-problem]')?.dataset.problem;
+  if (!id) return;
+  sfx.click();
+  feedback.report(course.random.code, id, mapDetails());
+  closeReport();
+  toast('THANKS FOR THE REPORT!');
 });
 bind('btn-courses', () => {
   renderCourses();
@@ -1986,6 +2055,8 @@ native.onBack(() => {
     $('btn-holes-close').click();
   } else if (['screen-shop', 'screen-daily', 'screen-courses', 'screen-awards'].some((id) => !$(id).classList.contains('hidden'))) {
     showTitle();
+  } else if (!$('screen-report').classList.contains('hidden')) {
+    closeReport();
   } else if (!$('screen-card').classList.contains('hidden')) {
     $('btn-card-close').click();
   } else if (game.state === 'title') {
@@ -2010,10 +2081,12 @@ if (native.isNative && !storage.getItem(SAVE_KEY)) {
 if (playGames.available) setTimeout(() => playGames.connect().then(syncPlayGames), 1500);
 
 native.appVersion().then((v) => {
+  appVersion = v || '';
   if (v) document.getElementById('app-version').textContent = ` · v${v}`;
 });
 
 native.onBackground(() => {
+  feedback.flush({ all: true });
   if (game.state !== 'title' && game.state !== 'done') setPaused(true);
 });
 
