@@ -14,7 +14,7 @@
         <img src="./icon.svg" alt="" />
         <div>
           <h1>Privacy Policy</h1>
-          <p>Pixel Golf · Effective 3 December 2026</p>
+          <p>Pixel Golf · Effective 22 December 2026</p>
         </div>
       </div>
     </header>
@@ -23,12 +23,15 @@
       <div class="summary">
         <p><strong>The short version:</strong></p>
         <ul>
-          <li>Pixel Golf has no accounts of its own, and we run no servers that collect your data.</li>
+          <li>Pixel Golf has no accounts of its own and runs no servers of its own.</li>
           <li>On Android, the game uses <strong>Google Play Games</strong> for achievements and leaderboards if you
             use Play Games. Google handles that sign-in under its own terms.</li>
           <li>Your progress (coins, stars, scores, unlocked items, settings) is stored only on your device.</li>
           <li>The Android app shows ads from <strong>Google AdMob</strong>. Google collects some device data,
             including your advertising ID, to serve and measure those ads. You can limit this.</li>
+          <li>The Android app sends anonymous <strong>game statistics and crash reports</strong> (for example, which
+            holes are finished or abandoned) through Google Analytics for Firebase, so we can improve the game. They are
+            not linked to your name, and you can turn them off in the pause menu.</li>
           <li>The web version shows no ads and uses no analytics or tracking cookies.</li>
         </ul>
       </div>
@@ -101,6 +104,37 @@
         <li>Watching rewarded ads is always optional. Nothing in the game requires it.</li>
       </ul>
 
+      <h2>Game statistics and crash reports (Android app)</h2>
+      <p>
+        To learn which holes are too hard, which items players like and what to build next, the Android app uses
+        <a href="https://firebase.google.com/">Google Analytics for Firebase</a> and Firebase Crashlytics, run by
+        Google on our behalf. The app sends:
+      </p>
+      <ul>
+        <li>Game events: holes started, finished, restarted or quit (course, hole, strokes, stars, time taken),
+          rounds and daily holes completed, courses unlocked, awards earned, coins earned and spent, items bought,
+          rewarded ads chosen, results shared, and settings changed.</li>
+        <li>Random map ratings and problem reports, if you choose to give them: the map's code, your stars or the
+          problem you picked, and how the map went.</li>
+        <li>A few game settings attached to those events, such as your total stars (in ranges), equipped ball and
+          club, and whether reminders and Play Games are on.</li>
+        <li>Data Firebase collects on its own: a random app-instance ID, app version, device model, operating
+          system, language, country (from your IP address), session lengths and when the app was first opened.</li>
+        <li>Crash reports: technical details when the app or the game's code fails.</li>
+      </ul>
+      <p>
+        We never send your name, your Play Games player ID or anything you type. We use this data only as anonymous
+        statistics to improve the game, not for advertising, and we have turned off Google signals and ads
+        personalisation for it. Firebase keeps event data for 14 months.
+      </p>
+      <p>
+        <strong>Your choices:</strong> in the EEA, UK and Switzerland, statistics and crash reports follow your answer
+        on Google's consent form: if you decline, the app sends only anonymous counts without any ID, and no crash
+        reports. Everywhere, you can turn them off completely with <em>Pause menu → Share stats</em>.
+        See <a href="https://firebase.google.com/support/privacy">Privacy and Security in Firebase</a> for how Google
+        handles this data. The web version sends no statistics.
+      </p>
+
       <h2>Notifications (Android app)</h2>
       <p>
         If you turn on daily reminders, the app schedules a local notification on your device for the next day.
@@ -134,11 +168,12 @@
             <tr><td>Game progress and settings</td><td>Your device only</td><td>Save your game</td></tr>
             <tr><td>Advertising ID, IP address, device info, ad interactions</td><td>Google (AdMob), Android app only</td><td>Show and measure ads, prevent fraud</td></tr>
             <tr><td>Achievements, leaderboard scores, Play Games player ID</td><td>Google (Play Games), Android app only</td><td>Achievements and leaderboards</td></tr>
+            <tr><td>Game events, app-instance ID, device info, crash reports</td><td>Google (Firebase), Android app only</td><td>Anonymous statistics to improve the game; fix crashes</td></tr>
             <tr><td>Reminder schedule</td><td>Your device only</td><td>Optional daily reminder</td></tr>
           </tbody>
         </table>
       </div>
-      <p>We do not sell your personal information, and we do not collect it ourselves.</p>
+      <p>We do not sell your personal information. The game statistics we receive from Firebase are anonymous and are used only to improve the game.</p>
 
       <h2>Children</h2>
       <p>
@@ -151,13 +186,13 @@
       <ul>
         <li><strong>Game data:</strong> uninstall the app, or clear its storage in Android <em>Settings → Apps → Pixel Golf → Storage</em>. On the web, clear the site's data in your browser.</li>
         <li><strong>Advertising data:</strong> reset or delete your advertising ID in Android settings. Requests about data held by Google can be made through <a href="https://myaccount.google.com/">your Google Account</a>.</li>
+        <li><strong>Game statistics:</strong> turn off <em>Share stats</em> in the pause menu to stop sending them. Clearing the app's storage or reinstalling gives you a new random app-instance ID. Because statistics aren't linked to your name or any account, we can't single out yours, and they are deleted automatically after 14 months.</li>
       </ul>
-      <p>Because we do not hold any of your data, there is nothing else for us to delete.</p>
 
       <h2>Security</h2>
       <p>
-        Game data lives in the app's private storage, which other apps cannot read. Network traffic for ads is
-        handled by Google's SDK over encrypted connections.
+        Game data lives in the app's private storage, which other apps cannot read. Network traffic for ads,
+        game statistics and crash reports is handled by Google's SDKs over encrypted connections.
       </p>
 
       <h2>Changes to this policy</h2>

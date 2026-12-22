@@ -47,6 +47,7 @@ The Pro Shop sells five kinds of items: **balls** (including patterned ones), **
 - **Daily Hole:** a new procedurally generated hole every day (`src/daily.js`), the same for everyone on that date. Your first finish of the day counts; replays are for fun. `npm test` plays 45 days of generated holes with the bot, and `node tests/daily.test.js 365` checks a full year.
 - **Weekly Cup:** three generated holes shared by everyone for a week (`src/cup.js`). The best three-hole total of the week counts; the first finish pays 20–40 coins and retries pay none. It turns over on Sunday 07:00 UTC, together with Play Games' weekly leaderboards.
 - **Random Map (experimental):** Courses → Random Map builds a new hole each time (`src/random-map.js`): rooms linked by bridges, gates, portals, boost pads and so on, in any of the nine themes, sometimes with two ways round. A bot has to hole out with the real physics before a map is shown, and par is its strokes plus one. The code in the HUD always rebuilds the same map. It pays no coins or stars. `node tests/random-map.test.js 100 7` checks 100 maps from seed 7, and `tests/calibrate-random.js` compares par with a shaky-handed bot.
+- **Map ratings and reports:** after a random map players can give it 1–5 stars, and report a problem there or from the pause menu (`src/feedback.js`). Answers are sent as game statistics (Android only), so the game only asks when the player shares stats; [docs/analytics.md](docs/analytics.md#random-map-feedback) says how to read them. Add `?feedback=mock` on the web to try it; answers go to the browser console.
 - **Race your best:** replaying a hole shows your best run as a faded ball that plays its shots alongside yours (`src/ghost.js`). Runs are stored on the device only. Toggle it in the pause menu.
 - **Streak:** finishing the daily hole on consecutive days grows a 🔥 streak that boosts the coin reward.
 - **Daily gift:** coins for opening the game each day, growing for consecutive days.
@@ -54,6 +55,8 @@ The Pro Shop sells five kinds of items: **balls** (including patterned ones), **
 - **Ball shop:** spend coins on ball skins with coloured trails.
 - **Share:** a spoiler-free result for the daily hole (system share sheet on Android, clipboard on desktop).
 - **Reminders (Android):** opt-in local notification the next day, at about the time you played, mentioning your streak. Toggle it in the pause menu.
+
+**Game statistics (Android):** anonymous events and crash reports through Firebase Analytics and Crashlytics, following the consent form, with a Share stats switch in the pause menu. See [docs/analytics.md](docs/analytics.md) for the events and setup. The web version sends nothing.
 
 Progress lives in `src/progress.js` (unit tested in `tests/progress.test.js`). It is saved in local storage and, on Android, backed up to native storage.
 
@@ -143,6 +146,7 @@ Play Console setup (Grow users → Play Games Services → Setup and management 
 | `src/native.js` | Android hooks via Capacitor (haptics, back button, app pause, reminders, share, save backup); web fallbacks |
 | `src/daily.js` | Daily hole generator (seeded by date) and connectivity check |
 | `src/random-map.js` | Experimental random map generator, proven playable by a bot |
+| `src/feedback.js` | Random map ratings and problem reports, sent as game statistics |
 | `src/progress.js` | Coins, stars, streaks, gift, cosmetics, clubs, awards, settings |
 | `src/unlockables.js` | Trails, flags, celebrations, awards |
 | `src/ads.js` | AdMob wrapper, consent, interstitial pacing rules, web mock |
