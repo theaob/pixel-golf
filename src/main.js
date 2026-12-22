@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import '@fontsource/jersey-10/400.css';
-import '@fontsource/pixelify-sans/700.css';
 import './style.css';
 import { COURSES, holeKey } from './levels.js';
 import { parseLevel, heightAt, BALL_R, T, tileAt } from './course.js';
@@ -1957,8 +1956,19 @@ function frame() {
   pixel.render(scene, camera);
 }
 
+// Whole screen pixels per logo pixel, near 2.5 CSS pixels (less on narrow phones).
+function sizeLogo() {
+  const img = document.querySelector('.logo img');
+  const dpr = window.devicePixelRatio || 1;
+  const target = Math.min(2.5, window.innerWidth / 156);
+  const scale = Math.max(1, Math.round(target * dpr - 0.01)) / dpr;
+  img.style.width = `${img.getAttribute('width') * scale}px`;
+}
+sizeLogo();
+
 window.addEventListener('resize', () => {
   pixel.resize();
+  sizeLogo();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game.state !== 'title' && game.state !== 'done') setPaused(true);

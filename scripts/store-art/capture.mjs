@@ -105,19 +105,6 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
   await ctx.close();
 }
 
-// ---- the title logo exactly as the game draws it, on a transparent background
-{
-  const ctx = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 4 });
-  const page = await ctx.newPage();
-  await page.addInitScript(seed, pars);
-  await page.goto(URL_);
-  await page.waitForTimeout(2500);
-  await page.addStyleTag({ content: 'html,body,#app,.screen{background:transparent!important}canvas{display:none!important}' });
-  await page.evaluate(() => document.fonts.ready);
-  await page.locator('#screen-title h1.logo').screenshot({ path: path.join(outDir, 'logo.png'), omitBackground: true });
-  await ctx.close();
-}
-
 // ---- landing page shots (site/shots/*.webp): title screen and five courses
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
