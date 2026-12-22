@@ -1,90 +1,91 @@
-// Random map ratings and problem reports: queueing, retries, the form request.
+// Random map ratings and problem reports.
 import assert from 'node:assert/strict';
-import { createFeedback, isConfigured, sendToForm, FEEDBACK_KEY, SETTLE_MS } from '../src/feedback.js';
-import config from '../feedback.json' with { type: 'json' };
+import { createFeedback, PROBLEMS } from '../src/feedback.js';
+import { createAnalytics, cleanParams, validName } from '../src/analytics.js';
 
-const FORM = {
-  form: 'https://docs.google.com/forms/d/e/abc_-1/formResponse',
-  fields: { map: 'entry.1', rating: 'entry.2', problem: 'entry.3', details: 'entry.4' },
-};
-assert.ok(isConfigured(FORM));
-assert.ok(!isConfigured({ ...FORM, form: '' }));
-assert.ok(!isConfigured({ ...FORM, fields: { ...FORM.fields, details: '' } }));
-// The checked-in config is either empty or complete, never half filled in.
-assert.ok(isConfigured(config) || [config.form, ...Object.values(config.fields)].every((v) => v === ''), 'feedback.json is incomplete');
-
-function setup(over = {}) {
-  const mem = over.mem ?? new Map();
-  const t = { now: 1000, sent: [], online: true, timers: [] };
+function setup() {
+  const t = { on: true, sent: [], timer: null };
   const fb = createFeedback({
-    storage: { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) },
-    available: true,
-    send: async (item) => {
-      if (!t.online) throw new Error('offline');
-      t.sent.push(item);
-    },
-    now: () => t.now,
-    setTimer: (fn) => t.timers.push(fn),
-    ...over.options,
+    isAvailable: () => t.on,
+    track: (name, params) => t.sent.push([name, params]),
+    setTimer: (fn) => (t.timer = fn),
+    clearTimer: () => (t.timer = null),
   });
-  return { fb, t, mem };
+  return { fb, t };
 }
+const info = { theme: 'sky', par: 3 };
 
 // A rating can be changed until it's sent, and is sent once.
 {
   const { fb, t } = setup();
-  assert.ok(fb.rate('AAAAA', 2, 'x'));
-  await fb.flush();
+  assert.ok(fb.rate('AAAAA', 2, info));
+  assert.ok(fb.rate('AAAAA', 4, info));
   assert.equal(t.sent.length, 0, 'waits for second thoughts');
-  assert.ok(fb.rate('AAAAA', 4, 'x'));
+  t.timer();
+  fb.flush();
+  assert.deepEqual(t.sent, [['map_rated', { map_code: 'AAAAA', rating: 4, ...info }]]);
   assert.equal(fb.ratingFor('AAAAA'), 4);
-  t.now += SETTLE_MS;
-  await fb.flush();
-  assert.deepEqual(t.sent, [{ map: 'AAAAA', rating: 4, details: 'x' }]);
-  assert.ok(!fb.canRate('AAAAA'));
-  assert.ok(!fb.rate('AAAAA', 1, 'x'));
-  assert.ok(!fb.rate('BBBBB', 6, 'x'));
+  assert.ok(!fb.rate('AAAAA', 1, info));
+  assert.ok(!fb.rate('BBBBB', 6, info));
+}
+
+// Rating the next map sends the one before it.
+{
+  const { fb, t } = setup();
+  fb.rate('AAAAA', 5, info);
+  fb.rate('BBBBB', 1, info);
+  assert.deepEqual(t.sent.map(([, p]) => p.map_code), ['AAAAA']);
+  fb.flush();
+  assert.deepEqual(t.sent.map(([, p]) => p.map_code), ['AAAAA', 'BBBBB']);
 }
 
 // Reports go out right away; a repeat isn't sent twice; unknown ones are refused.
 {
   const { fb, t } = setup();
-  assert.ok(fb.report('AAAAA', 'stuck', 'x'));
-  assert.ok(fb.report('AAAAA', 'stuck', 'x'));
-  assert.ok(!fb.report('AAAAA', 'nope', 'x'));
-  await new Promise((r) => setImmediate(r));
-  assert.deepEqual(t.sent, [{ map: 'AAAAA', problem: 'stuck', details: 'x' }]);
+  assert.ok(fb.report('AAAAA', 'stuck', info));
+  assert.ok(fb.report('AAAAA', 'stuck', info));
+  assert.ok(!fb.report('AAAAA', 'nope', info));
+  assert.deepEqual(t.sent, [['map_reported', { map_code: 'AAAAA', problem: 'stuck', ...info }]]);
+  for (const [name, params] of t.sent) {
+    assert.ok(validName(name));
+    assert.deepEqual(cleanParams(params), params);
+  }
+  assert.equal(new Set(PROBLEMS.map((p) => p.id)).size, PROBLEMS.length);
 }
 
-// Offline feedback survives a restart and goes out later.
+// Off: nothing is accepted or sent.
 {
-  const { fb, t, mem } = setup();
-  t.online = false;
-  fb.rate('AAAAA', 5, 'x');
-  fb.report('AAAAA', 'par', 'x');
-  await fb.flush({ all: true });
+  const { fb, t } = setup();
+  t.on = false;
+  assert.ok(!fb.rate('AAAAA', 5, info));
+  assert.ok(!fb.report('AAAAA', 'par', info));
   assert.equal(t.sent.length, 0);
-  assert.equal(JSON.parse(mem.get(FEEDBACK_KEY)).length, 2);
-  const again = setup({ mem });
-  await again.fb.flush({ all: true });
-  assert.equal(again.t.sent.length, 2);
-  assert.equal(JSON.parse(mem.get(FEEDBACK_KEY)).length, 0);
 }
 
-// No form: nothing is stored or sent.
+// Players are only asked when the answer would really be sent.
 {
-  const { fb, mem } = setup({ options: { available: false } });
-  assert.ok(!fb.rate('AAAAA', 5, 'x'));
-  assert.ok(!fb.report('AAAAA', 'par', 'x'));
-  assert.equal(mem.size, 0);
-}
-
-// The request carries only the fields that were filled in.
-{
-  let req;
-  await sendToForm({ map: 'AAAAA', rating: 3, details: 'a & b' }, FORM, async (url, init) => (req = { url, ...init }));
-  assert.equal(req.url, FORM.form);
-  assert.equal(req.method, 'POST');
-  assert.equal(req.body.toString(), 'entry.1=AAAAA&entry.2=3&entry.4=a+%26+b');
+  let on = true;
+  const make = (isNative, available = true) =>
+    createAnalytics({
+      isNative,
+      enabled: () => on,
+      plugin: { status: async () => ({ available }), setEnabled() {}, setUserProperty() {}, applyConsent() {}, logEvent() {} },
+      setTimer: () => {},
+    });
+  const a = make(true);
+  await a.start();
+  assert.ok(!a.canSend, 'not before the consent check');
+  await a.applyConsent({ failed: true });
+  assert.ok(!a.canSend, 'not without consent');
+  await a.applyConsent();
+  assert.ok(a.canSend);
+  on = false;
+  assert.ok(!a.canSend, 'not with Share stats off');
+  on = true;
+  for (const b of [make(false), make(true, false)]) {
+    await b.start();
+    await b.applyConsent();
+    assert.ok(!b.canSend, 'not on the web or without Firebase');
+  }
 }
 console.log('feedback tests passed');

@@ -55,7 +55,7 @@ Expected result: **Everyone / PEGI 3 / USK 0**.
 
 **Government app / financial features / health / news:** No to all.
 
-**Data safety:** the game has no servers. The only thing it collects itself is the optional random map feedback described below. Everything else declared here comes from the Google Mobile Ads SDK, per [Google's AdMob data disclosure](https://developers.google.com/admob/android/privacy/play-data-disclosure), which says the SDK "collects and shares" these types for advertising, analytics and fraud prevention.
+**Data safety:** the game has no servers of its own. The base declarations come from the Google Mobile Ads SDK, per [Google's AdMob data disclosure](https://developers.google.com/admob/android/privacy/play-data-disclosure), which says the SDK "collects and shares" these types for advertising, analytics and fraud prevention.
 
 | Question | Answer |
 | --- | --- |
@@ -81,11 +81,17 @@ Data types (mark each **Collected** and **Shared**, processing not ephemeral, co
 
 With Play Games added, answer the deletion question with: players can delete their Play Games profile and game data in the Play Games app or their Google Account.
 
-**Random map ratings and reports** (only once `feedback.json` is filled in, see [`docs/map-feedback.md`](../docs/map-feedback.md)). Sent to a Google Form when the player taps a rating or a problem, with no name or ID.
+**Firebase Analytics and Crashlytics** (game statistics and crash reports, Android only). Analytics collects the app-instance ID, the game events listed in [docs/analytics.md](../docs/analytics.md), and device and session data (model, OS, country from IP, session length). Per [Firebase's data disclosure page](https://firebase.google.com/docs/android/play-data-disclosure), Crashlytics collects stack traces, app state and device metadata at a crash, and a Crashlytics installation UUID; the game also sends JavaScript errors as non-fatal reports. Google processes it for us as a service provider, so it is **collected, not shared**. Collection is optional for the player (Pause menu → Share stats, plus the consent form in the EEA/UK/CH). Add these to the types already declared:
 
-| Category | Data type | Collected / shared | Purpose |
-| --- | --- | --- | --- |
-| App activity | Other actions (map ratings and reports) | Collected, optional | Analytics |
+| Category | Data type | Change |
+| --- | --- | --- |
+| App activity | App interactions | Add purpose **Analytics** (and **App functionality** if not ticked yet) |
+| App activity | Other actions | Add purpose **Analytics** |
+| App info and performance | Crash logs | Make sure it's declared; add purpose **Analytics** and **App functionality** |
+| App info and performance | Diagnostics | Add purpose **Analytics** |
+| Device or other IDs | Device or other IDs | Add purpose **Analytics** (the app-instance ID) |
+
+Then update the deletion answer: game statistics aren't linked to an account and are deleted after 14 months (Firebase data retention). Remember to set retention to **14 months** and turn **off** Google signals in Firebase → Analytics → Data settings.
 
 Do **not** declare financial info, contacts, photos, files, messages or precise location. The app has none of them.
 
