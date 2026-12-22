@@ -79,10 +79,16 @@ export function createPlayGames({ isNative, plugin = Plugin, cfg = config }) {
       }
     },
 
-    // stats: { stars, bestStreak }, keyed like playgames.json leaderboards.
+    // stats: { stars, bestStreak, cup }, keyed like playgames.json leaderboards.
     submit(stats) {
       if (!player) return;
       for (const s of leaderboardScores(stats, cfg)) call('submitScore', s);
+    },
+
+    canShowLeaderboard: (key) => isNative && !!cfg.leaderboards?.[key],
+    async showLeaderboard(key) {
+      if (!player && !(await api.connect(true))) return false;
+      return (await call('showLeaderboard', { id: cfg.leaderboards[key] })) !== null;
     },
 
     async showAchievements() {

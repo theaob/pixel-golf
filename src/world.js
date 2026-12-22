@@ -296,6 +296,25 @@ export class CourseView {
         g.quad([x, gy, z], [x + step, gy, z], [x + step, gy, z + step], [x, gy, z + step], col, UP);
       }
 
+    // Small tufts so the ground isn't flat colour. Floating courses and space have no lawn.
+    if (!this.theme.floating && !this.theme.noTufts) {
+      const rand = rng(hashStr(`${co.name} tufts`));
+      const ty = gy + 0.012;
+      const light = new THREE.Color(this.P.ground).lerp(new THREE.Color(0xffffff), 0.16);
+      const dark = new THREE.Color(this.P.groundB).multiplyScalar(0.84);
+      const s = 0.075;
+      const dot = (x, z, color) => g.quad([x, ty, z], [x + s, ty, z], [x + s, ty, z + s], [x, ty, z + s], color, UP);
+      for (let x = -14; x < co.w + 14; x++)
+        for (let z = -14; z < co.h + 14; z++) {
+          if (rand() > 0.3) continue;
+          const px = x + rand() * 0.8, pz = z + rand() * 0.8;
+          const color = rand() < 0.5 ? light : dark;
+          dot(px, pz, color);
+          dot(px + s, pz + s, color);
+          dot(px + 2 * s, pz, color);
+        }
+    }
+
     const mesh = new THREE.Mesh(g.build(), vertexToon());
     mesh.receiveShadow = true;
     this.group.add(mesh);

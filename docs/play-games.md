@@ -35,12 +35,15 @@ Type and step count can't be changed after an achievement is published. If one i
 
 ## Leaderboards
 
-Create these by hand (Leaderboards → Add leaderboard). Icons are `lb-stars.png` and `lb-streak.png` in `scripts/play-games/out/icons/`.
+Create these by hand (Leaderboards → Add leaderboard). Icons are `lb-stars.png`, `lb-streak.png` and `lb-cup.png` in `scripts/play-games/out/icons/`.
 
 | Key in playgames.json | Name | Format | Ordering | Score limits |
 | --- | --- | --- | --- | --- |
 | `stars` | Total Stars | Numeric, no decimals | Larger is better | min 0. Leave max empty so adding holes doesn't block scores. |
 | `bestStreak` | Best Daily Streak | Numeric, no decimals | Larger is better | min 0 |
+| `cup` | Weekly Cup | Numeric, no decimals | Larger is better | min 1, max 200 |
+
+The cup score is 100 at par and 10 points per stroke either way, so weeks with different pars stay comparable. A new cup starts every Sunday at 07:00 UTC, the moment Play Games resets its weekly leaderboards, so the **This week** tab only ever holds the current cup.
 
 Keep tamper protection on (the default).
 

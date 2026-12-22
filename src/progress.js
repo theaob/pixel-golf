@@ -66,6 +66,7 @@ function fresh() {
     rounds: {}, // course id -> best round total
     legacyRounds: {}, // course id -> best round total from before v2 (fewer holes)
     daily: { lastKey: null, streak: 0, best: 0, results: {} },
+    cup: { number: null, best: null }, // this week's best total
     gift: { lastKey: null, streak: 0 },
     skins: { owned: ['classic'], equipped: 'classic' },
     clubs: { owned: ['classic'], equipped: 'classic' },
@@ -218,6 +219,23 @@ export function createProgress(storage) {
       data.coins += coins;
       persist();
       return { first: true, coins, streak };
+    },
+
+    // ---- weekly cup: the best total of the week counts, coins are paid once
+    cupBest(number) {
+      return data.cup.number === number ? data.cup.best : null;
+    },
+    recordCup(number, total, par) {
+      const prev = api.cupBest(number);
+      const isBest = prev == null || total < prev;
+      let coins = 0;
+      if (prev == null) {
+        coins = 20 + 5 * Math.min(4, Math.max(0, par - total));
+        data.coins += coins;
+      }
+      if (isBest) data.cup = { number, best: total };
+      persist();
+      return { first: prev == null, isBest, coins, best: data.cup.best };
     },
 
     // A streak broken by exactly one missed day can be rescued (once per gap).

@@ -47,4 +47,5 @@ export const ACHIEVEMENTS = AWARDS.map((a, i) => ({
 export const LEADERBOARDS = [
   { key: 'stars', name: 'Total Stars', icon: 'lb-stars.png', desc: 'Stars collected across every course.' },
   { key: 'bestStreak', name: 'Best Daily Streak', icon: 'lb-streak.png', desc: 'Longest run of daily holes on consecutive days.' },
+  { key: 'cup', name: 'Weekly Cup', icon: 'lb-cup.png', desc: 'Best three-hole total of the week: 100 points at par and 10 per stroke.' },
 ];

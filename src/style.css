@@ -80,9 +80,40 @@ body {
 }
 
 .hud-stats {
+  /* One scoreboard strip: small labels over big numbers, so it always fits one row. */
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  background: var(--ink);
+  margin: var(--px);
+  box-shadow:
+    0 calc(-1 * var(--px)) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(-1 * var(--px)) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink);
+}
+.hud-cell {
+  min-width: 50px;
+  height: 42px;
+  padding: 2px 8px 0;
+  text-align: center;
+  color: var(--paper);
+}
+.hud-cell + .hud-cell {
+  border-left: 3px solid #3b3150;
+}
+.hud-cell small {
+  display: block;
+  font-size: 16px;
+  line-height: 14px;
+  color: #b9adc9;
+}
+.hud-cell b {
+  display: block;
+  font-size: 29px;
+  font-weight: normal;
+  line-height: 25px;
+}
+.hud-cell.accent b {
+  color: var(--accent);
 }
 
 .pill {
@@ -97,9 +128,6 @@ body {
     calc(-1 * var(--px)) 0 0 0 var(--ink),
     var(--px) 0 0 0 var(--ink);
   margin: var(--px);
-}
-.pill.accent {
-  color: var(--accent);
 }
 
 .hud-buttons {
@@ -232,6 +260,9 @@ button {
   color: var(--accent);
   margin-bottom: 14px;
 }
+.banner-race {
+  color: #a9d8ff;
+}
 .banner-sub {
   font-size: 27px;
   line-height: 1.8;
@@ -336,8 +367,35 @@ button {
 #screen-title .title-card > .btn {
   margin: 0 0 16px;
 }
-#screen-title #btn-daily {
-  margin-top: auto;
+#screen-title .event-row {
+  margin: auto 0 16px;
+}
+/* The two timed events side by side, icon on top. */
+.event-row .btn {
+  padding: 7px 2px 11px;
+  font-size: 26px;
+}
+.event-row .btn-icon {
+  display: block;
+  margin: 2px 0 5px;
+}
+.event-row .btn-icon .px-icon {
+  height: 27px;
+}
+.event-row .daily-sub {
+  font-size: 19px;
+  line-height: 1.1;
+}
+#btn-cup {
+  --btn-label: #16808a;
+}
+#btn-cup .daily-sub {
+  color: var(--ink);
+  opacity: 0.8;
+}
+#btn-daily .badge {
+  left: -8px;
+  right: auto;
 }
 #screen-title .btn-row .btn {
   margin: 0;
@@ -492,7 +550,7 @@ h1 .ribbon-body {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
-  padding: 20px 20px 12px;
+  padding: 14px 17px 12px;
 }
 .panel-foot {
   flex: none;
@@ -503,10 +561,59 @@ h1 .ribbon-body {
   margin: 12px 0 10px;
 }
 .panel h2 {
-  margin: 4px 0 18px;
+  margin: 0;
   font-size: 36px;
-  text-align: center;
+  line-height: 1;
   font-weight: normal;
+}
+/* Coloured sign across the top of every panel, in the colour of the button that opens it.
+   It stays put while the list below scrolls. */
+.panel-head {
+  --head: #2f8f46;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 58px;
+  padding: 10px 16px 12px;
+  color: #fff;
+  background: var(--head);
+  border-bottom: 3px solid var(--ink);
+  box-shadow:
+    inset 0 var(--px) 0 0 rgba(255, 255, 255, 0.35),
+    inset 0 calc(-2 * var(--px)) 0 0 rgba(26, 20, 38, 0.25);
+}
+.panel-head h2 {
+  text-shadow:
+    2px 0 0 var(--ink),
+    -2px 0 0 var(--ink),
+    0 2px 0 var(--ink),
+    0 -2px 0 var(--ink),
+    2px 2px 0 var(--ink),
+    -2px 2px 0 var(--ink),
+    0 4px 0 var(--ink);
+}
+.panel-head.courses { --head: #3a78dc; }
+.panel-head.daily { --head: #e0447a; }
+.panel-head.awards { --head: #8a5fd0; }
+.panel-head.shop { --head: #e07a2e; }
+.panel-head.cup { --head: #1c95a1; }
+.panel-head.pause,
+.panel-head.daily {
+  justify-content: center;
+  margin: -20px -20px 16px;
+}
+.panel-count {
+  flex: none;
+  padding: 5px 9px 4px;
+  font-size: 25px;
+  line-height: 1;
+  color: var(--paper);
+  background: var(--ink);
+}
+.panel-count .px-icon {
+  margin: -5px 7px -2px 0;
 }
 
 table {
@@ -522,27 +629,48 @@ th {
   font-size: 18px;
 }
 td {
-  padding: 6px 0 5px;
-  border-top: 3px dotted #d8c7a0;
+  padding: 2px 0;
 }
-td.under {
-  color: #2c9b3f;
+tr:nth-child(even) td {
+  background: #f3e6c4;
 }
-td.even {
-  color: var(--ink);
+/* Like a real scorecard: under par is ringed, over par is boxed. */
+.mark {
+  display: inline-block;
+  min-width: 30px;
+  padding: 3px 5px 2px;
+  line-height: 1;
 }
-td.over {
-  color: #d23a49;
+td.under .mark {
+  color: #fff;
+  background: #2c9b3f;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px), 0 6px, 3px 6px, 3px 3px, 6px 3px);
+}
+td.over .mark {
+  color: #fff;
+  background: #d23a49;
+}
+td.none .mark {
+  opacity: 0.4;
 }
 tr.total td {
+  background: none;
   border-top: 3px solid var(--ink);
-  padding-top: 9px;
+  padding-top: 7px;
 }
 #card-summary {
   text-align: center;
   font-size: 27px;
-  margin: 16px 0 0;
+  margin: 10px 0 0;
+  line-height: 1;
   min-height: 1em;
+}
+
+#card-note {
+  text-align: center;
+  font-size: 21px;
+  line-height: 1.2;
+  margin: 6px 0 0;
 }
 
 /* ---------- Retention: daily, coins, stars, shop ---------- */
@@ -619,13 +747,14 @@ tr.total td {
   margin: 0 auto;
   width: max-content;
   max-width: calc(100% - 32px);
-  bottom: calc(env(safe-area-inset-bottom) + 196px);
+  /* At the very top, clear of the buttons and the coin slider. */
+  top: calc(env(safe-area-inset-top) + 14px);
   background: var(--ink);
   color: var(--accent);
   font-size: 24px;
-  line-height: 1.6;
+  line-height: 1.2;
   text-align: center;
-  padding: 10px 14px 9px;
+  padding: 9px 14px 8px;
   box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--ink);
   z-index: 10;
   pointer-events: none;
@@ -636,8 +765,8 @@ tr.total td {
   margin: 4px 0 12px;
 }
 .banner-stars .px-icon {
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   margin: 0 3px;
 }
 .banner-coins .px-icon {
@@ -693,11 +822,6 @@ tr.total td {
   margin: 0 0 4px;
 }
 
-.shop-coins {
-  text-align: center;
-  font-size: 27px;
-  margin: -6px 0 14px;
-}
 .shop-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -708,22 +832,25 @@ tr.total td {
   background: #f3e6c4;
   color: var(--ink);
   padding: 12px 6px 10px;
-  font-size: 18px;
-  line-height: 1.6;
+  font-size: 21px;
+  line-height: 1.25;
   box-shadow: 0 0 0 3px var(--ink);
   margin: 3px;
 }
 .skin.equipped {
   background: var(--accent);
 }
-.skin.locked {
-  opacity: 0.85;
+.skin .ball-wrap {
+  /* Ink outline that follows the clipped ball shape. */
+  display: block;
+  filter: drop-shadow(3px 0 0 var(--ink)) drop-shadow(-3px 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink))
+    drop-shadow(0 -3px 0 var(--ink));
 }
 .skin .ball {
   display: block;
-  width: 30px;
-  height: 30px;
-  margin: 0 auto 8px;
+  width: 42px;
+  height: 42px;
+  margin: 3px auto 11px;
   clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
 }
 .skin .price .px-icon {
@@ -754,17 +881,26 @@ tr.total td {
 .course-card:active {
   transform: translateY(2px);
 }
-.cc-swatch {
-  flex: 0 0 34px;
-  background:
-    linear-gradient(var(--c3) 0 30%, transparent 30%),
-    linear-gradient(90deg, var(--c2) 0 18%, var(--c1) 18% 82%, var(--c2) 82%);
-  box-shadow: inset 0 0 0 2px var(--ink);
+/* Mini-map of one of the course's holes on its own ground colour. */
+.cc-map {
+  flex: 0 0 62px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  background: var(--c3);
+  box-shadow: inset 0 0 0 3px var(--ink);
+}
+.cc-map img {
+  width: 100%;
+  height: 58px;
+  object-fit: contain;
+  image-rendering: pixelated;
 }
 .cc-body {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
   min-width: 0;
   flex: 1;
 }
@@ -775,45 +911,40 @@ tr.total td {
   gap: 6px;
 }
 .cc-name {
+  white-space: nowrap;
   font-size: 24px;
 }
 .cc-diff {
-  font-size: 15px;
-  white-space: nowrap;
-}
-.cc-diff .pips {
   display: inline-flex;
-  gap: 2px;
-  margin-right: 4px;
-  vertical-align: -1px;
+  flex: none;
+  gap: 3px;
 }
 .cc-diff i {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   background: #cdbb93;
-  display: inline-block;
 }
 .cc-diff.d1 i.on { background: #2c9b3f; }
 .cc-diff.d2 i.on { background: #e0a83a; }
 .cc-diff.d3 i.on { background: #e8592f; }
 .cc-diff.d4 i.on { background: #8f5bff; }
 .cc-concept {
-  font-size: 18px;
+  font-size: 20px;
   opacity: 0.75;
 }
 .cc-meta {
-  font-size: 15px;
-  line-height: 1.7;
+  font-size: 20px;
+  line-height: 1.1;
 }
 .cc-meta .px-icon {
-  width: 10px;
-  height: 10px;
-  margin: -3px 2px -1px 0;
+  width: 16px;
+  height: 16px;
+  margin: -4px 4px -1px 0;
 }
 .course-card.locked {
   background: #d9cdb0;
 }
-.course-card.locked .cc-swatch {
+.course-card.locked .cc-map {
   filter: grayscale(1) brightness(0.8);
 }
 .course-card.locked .cc-name,
@@ -959,14 +1090,15 @@ tr.total td {
   background: var(--accent);
 }
 .skin .perk {
-  font-size: 15px;
+  font-size: 18px;
   opacity: 0.75;
 }
 .club-icon {
   display: block;
   width: 30px;
   height: 30px;
-  margin: 0 auto 8px;
+  margin: 6px auto 14px;
+  transform: scale(1.4);
   background:
     linear-gradient(var(--grip), var(--grip)) 17px 0 / 4px 9px no-repeat,
     linear-gradient(#dfe3ea, #dfe3ea) 17px 9px / 3px 15px no-repeat,
@@ -978,7 +1110,7 @@ tr.total td {
   background: #7ef0c4;
   padding: 6px 2px 5px;
   box-shadow: 0 0 0 2px var(--ink);
-  font-size: 15px;
+  font-size: 18px;
 }
 .skin .try .px-icon {
   width: 8px;
@@ -1025,11 +1157,13 @@ tr.total td {
   opacity: 0.7;
 }
 .shop-tabs {
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: 3px;
+  margin: 0 3px 14px;
 }
 .shop-tab {
-  flex: 1 1 28%;
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 10px 0 8px;
   font-size: 21px;
 }
 .flag-thumb {
@@ -1093,8 +1227,8 @@ tr.total td {
   background: #ffe8a3;
 }
 .award-icon .px-icon {
-  width: 28px;
-  height: 28px;
+  width: 33px;
+  height: 33px;
 }
 .award-body {
   flex: 1;
@@ -1107,12 +1241,12 @@ tr.total td {
   font-size: 22px;
 }
 .award-desc {
-  font-size: 15px;
+  font-size: 19px;
   opacity: 0.75;
-  line-height: 1.5;
+  line-height: 1;
 }
 .award-bar {
-  height: 8px;
+  height: 10px;
   background: #d9c9a3;
   box-shadow: inset 0 0 0 2px var(--ink);
   position: relative;
@@ -1130,16 +1264,16 @@ tr.total td {
   display: flex;
   justify-content: space-between;
   gap: 6px;
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: 18px;
+  line-height: 1.1;
 }
 .award-meta span:last-child {
   text-align: right;
 }
 .award-meta .px-icon {
-  width: 8px;
-  height: 8px;
-  margin: -2px 1px -1px 0;
+  width: 14px;
+  height: 14px;
+  margin: -3px 4px -1px 0;
 }
 #toast small {
   font-size: 21px;
@@ -1149,14 +1283,9 @@ tr.total td {
 /* ---------- Hole list ---------- */
 .holes-meta {
   text-align: center;
-  font-size: 18px;
-  line-height: 1.9;
-  margin: -6px 0 4px;
-}
-.holes-meta .px-icon {
-  width: 10px;
-  height: 10px;
-  margin: -3px 2px -1px 0;
+  font-size: 21px;
+  line-height: 1.1;
+  margin: 0;
 }
 #btn-round {
   margin: 12px 0 18px;
@@ -1203,25 +1332,25 @@ tr.total td {
   padding: 3px 4px 2px;
 }
 .hole-name {
-  font-size: 15px;
-  line-height: 1.4;
+  font-size: 18px;
+  line-height: 1;
   text-align: center;
-  min-height: 2.8em;
+  min-height: 2em;
   display: flex;
   align-items: center;
 }
 .hole-par {
-  font-size: 14px;
+  font-size: 17px;
   opacity: 0.75;
 }
 .hole-stars {
-  font-size: 14px;
+  font-size: 16px;
   min-height: 12px;
 }
 .hole-stars .px-icon {
-  width: 12px;
-  height: 12px;
-  margin: 0 1px;
+  width: 22px;
+  height: 22px;
+  margin: 0;
 }
 .hole-stars .px-icon.lock {
   width: 8px;

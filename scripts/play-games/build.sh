@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds play-games-achievements.zip for Play Console's achievement import:
 # AchievementsMetadata.csv, AchievementsIconMappings.csv and 16 icons, plus the
-# two leaderboard icons alongside the zip.
+# three leaderboard icons alongside the zip.
 #   bash scripts/play-games/build.sh [OUT_DIR]
 set -euo pipefail
 out=${1:-scripts/play-games/out}
