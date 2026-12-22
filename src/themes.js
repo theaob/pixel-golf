@@ -95,6 +95,7 @@ export const THEMES = {
     ],
   },
   space: {
+    noTufts: true,
     sky: 0x120c26,
     hemi: [0xb9a8ff, 0x1a1040, 1.0],
     sun: [0xe9e0ff, 2.2],

@@ -931,9 +931,10 @@ function powerColor(p) {
 // HUD + screens
 
 function updateHud() {
-  $('hud-hole').textContent = course.daily ? `DAILY #${course.daily.number}` : `HOLE ${holeNo(game.holeIndex)}`;
-  $('hud-par').textContent = `PAR ${LEVELS[game.holeIndex].par}`;
-  $('hud-strokes').textContent = `SHOTS ${game.strokes}`;
+  $('hud-hole-label').textContent = course.daily ? 'DAILY' : 'HOLE';
+  $('hud-hole').textContent = course.daily ? `#${course.daily.number}` : holeNo(game.holeIndex);
+  $('hud-par').textContent = LEVELS[game.holeIndex].par;
+  $('hud-strokes').textContent = game.strokes;
 }
 
 let bannerTimeout = null;
@@ -961,8 +962,8 @@ function hideScreens() {
 function showScorecard(final, isBest) {
   const rows = LEVELS.map((l, i) => {
     const s = game.scores[i];
-    const cls = s == null ? '' : s < l.par ? 'under' : s === l.par ? 'even' : 'over';
-    return `<tr><td>${holeNo(i)}</td><td>${l.par}</td><td class="${cls}">${s ?? '-'}</td></tr>`;
+    const cls = s == null ? 'none' : s < l.par ? 'under' : s === l.par ? 'even' : 'over';
+    return `<tr><td>${holeNo(i)}</td><td>${l.par}</td><td class="${cls}"><span class="mark">${s ?? '-'}</span></td></tr>`;
   }).join('');
   const played = LEVELS.map((l, i) => (game.scores[i] != null ? l.par : 0)).reduce((a, b) => a + b, 0);
   const total = game.scores.reduce((a, b) => a + (b || 0), 0);
@@ -1193,7 +1194,7 @@ function refreshAdButtons() {
 
 function renderCourses() {
   const stars = totalStars();
-  $('courses-stars').innerHTML = `${ICONS.star}${stars} STARS`;
+  $('courses-stars').innerHTML = `${ICONS.star}${stars}`;
   const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
   $('course-list').innerHTML = COURSES.map((c, ci) => {
     const theme = themeFor(c.theme);
@@ -1205,14 +1206,14 @@ function renderCourses() {
     const pips = [1, 2, 3, 4].map((i) => `<i class="${i <= c.difficulty ? 'on' : ''}"></i>`).join('');
     return `<button class="course-card${open ? '' : ' locked'}" data-ci="${ci}"
       style="--c1:${hex(pal.grassA)};--c2:${hex(pal.wallSide)};--c3:${hex(theme.sky)}">
-      <span class="cc-swatch"></span>
+      <span class="cc-map"><img src="${holeThumb(c, showcaseHole(c))}" alt=""></span>
       <span class="cc-body">
         <span class="cc-head"><span class="cc-name">${c.name.toUpperCase()}</span>
-          <span class="cc-diff d${c.difficulty}"><span class="pips">${pips}</span>${DIFFICULTY[c.difficulty]}</span></span>
+          <span class="cc-diff d${c.difficulty}" role="img" aria-label="${DIFFICULTY[c.difficulty]}">${pips}</span></span>
         <span class="cc-concept">${c.concept}</span>
         <span class="cc-meta">${
           open
-            ? `${c.holes.length} HOLES · PAR ${par} · ${ICONS.star}${got}/${c.holes.length * 3}${best ? ` · BEST ${best}` : ''}`
+            ? `${ICONS.star}${got}/${c.holes.length * 3} · PAR ${par}${best ? ` · BEST ${best}` : ''}`
             : `${ICONS.lock} COLLECT ${ICONS.star}${c.unlock} TO UNLOCK (${c.unlock - stars} MORE)`
         }</span>
       </span>
@@ -1238,6 +1239,11 @@ $('course-list').addEventListener('click', (e) => {
 // Hole list: every hole of a course with a mini-map, par, best and stars.
 
 const thumbs = new Map();
+// The hole that shows off a course best: the one with the most kinds of tiles.
+function showcaseHole(c) {
+  const kinds = c.holes.map((h) => new Set(h.map.join('')).size);
+  return kinds.indexOf(Math.max(...kinds));
+}
 function holeThumb(c, i) {
   const key = `${c.id}:${i}`;
   if (thumbs.has(key)) return thumbs.get(key);
@@ -1282,11 +1288,14 @@ function showHoles(ci, focus = null) {
   game.state = 'title';
   $('hud').classList.add('hidden');
   $('holes-title').textContent = c.name.toUpperCase();
+  const wall = themeFor(c.theme).palette.wallSide ?? PALETTE.wallSide;
+  $('screen-holes').querySelector('.panel-head').style.setProperty('--head', `#${wall.toString(16).padStart(6, '0')}`);
   const par = c.holes.reduce((a, l) => a + l.par, 0);
   const got = progress.courseStars(c.id, c.holes);
   const best = progress.data.rounds[c.id];
-  $('holes-meta').innerHTML =
-    `${DIFFICULTY[c.difficulty]} · ${c.concept}<br>${ICONS.star}${got}/${c.holes.length * 3} · PAR ${par}${best ? ` · BEST ${best}` : ''}`;
+  $('holes-stars').innerHTML = `${ICONS.star}${got}/${c.holes.length * 3}`;
+  $('holes-meta').textContent =
+    `${DIFFICULTY[c.difficulty]} · PAR ${par}${best ? ` · BEST ${best}` : ''}`;
   $('hole-grid').innerHTML = c.holes.map((h, i) => {
     const open = holeOpen(c, i);
     const b = progress.bestFor(holeKey(c, i));
@@ -1387,7 +1396,7 @@ function preview(cat, it, hex) {
   if (cat === 'balls') {
     const a = hex(it.a), b = hex(it.b);
     const bg = (PATTERN_CSS[it.pattern] ?? ((x, y) => `linear-gradient(${x} 0 38%, ${y} 38% 62%, ${x} 62%)`))(a, b);
-    return `<span class="ball" style="background:${bg}"></span>`;
+    return `<span class="ball-wrap"><span class="ball" style="background:${bg}"></span></span>`;
   }
   if (cat === 'flags') {
     if (!it.grid) return `<span class="flag-thumb" style="background:${hex(PALETTE.flag)}"></span>`;

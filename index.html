@@ -23,9 +23,9 @@
       <div id="hud" class="hidden">
         <div class="hud-top">
           <div class="hud-stats">
-            <div class="pill" id="hud-hole">HOLE 1/9</div>
-            <div class="pill" id="hud-par">PAR 2</div>
-            <div class="pill accent" id="hud-strokes">SHOTS 0</div>
+            <div class="hud-cell"><small id="hud-hole-label">HOLE</small><b id="hud-hole">1</b></div>
+            <div class="hud-cell"><small>PAR</small><b id="hud-par">2</b></div>
+            <div class="hud-cell accent"><small>SHOTS</small><b id="hud-strokes">0</b></div>
           </div>
           <div class="hud-buttons">
             <button class="icon-btn hidden" id="btn-undo" aria-label="Mulligan: watch an ad to retake your last shot">
@@ -82,10 +82,12 @@
 
       <div id="screen-menu" class="screen hidden">
         <div class="panel">
-          <h2>PAUSED</h2>
-          <button id="btn-resume" class="btn">RESUME</button>
-          <button id="btn-restart" class="btn">RESTART HOLE</button>
-          <button id="btn-scorecard" class="btn">SCORECARD</button>
+          <header class="panel-head pause"><h2>PAUSED</h2></header>
+          <button id="btn-resume" class="btn big">RESUME</button>
+          <div class="btn-row">
+            <button id="btn-restart" class="btn">RESTART</button>
+            <button id="btn-scorecard" class="btn">SCORECARD</button>
+          </div>
           <button id="btn-sound" class="btn">SOUND: ON</button>
           <button id="btn-reminders" class="btn hidden">REMINDERS: OFF</button>
           <button id="btn-privacy" class="btn ghost hidden">PRIVACY OPTIONS</button>
@@ -96,7 +98,7 @@
 
       <div id="screen-daily" class="screen hidden">
         <div class="panel">
-          <h2 id="daily-title">DAILY #1</h2>
+          <header class="panel-head daily"><h2 id="daily-title">DAILY #1</h2></header>
           <p class="daily-name" id="daily-name"></p>
           <div class="daily-score" id="daily-score"></div>
           <div class="daily-stats">
@@ -116,9 +118,11 @@
 
       <div id="screen-courses" class="screen hidden">
         <div class="panel pinned wide">
-          <div class="panel-body">
+          <header class="panel-head courses">
             <h2>COURSES</h2>
-            <p class="shop-coins" id="courses-stars"></p>
+            <span class="panel-count" id="courses-stars"></span>
+          </header>
+          <div class="panel-body">
             <div id="course-list"></div>
           </div>
           <div class="panel-foot">
@@ -129,8 +133,11 @@
 
       <div id="screen-holes" class="screen hidden">
         <div class="panel pinned wide">
-          <div class="panel-body">
+          <header class="panel-head holes">
             <h2 id="holes-title">COURSE</h2>
+            <span class="panel-count" id="holes-stars"></span>
+          </header>
+          <div class="panel-body">
             <p class="holes-meta" id="holes-meta"></p>
             <button id="btn-round" class="btn big">PLAY FULL ROUND</button>
             <div id="hole-grid"></div>
@@ -143,9 +150,11 @@
 
       <div id="screen-awards" class="screen hidden">
         <div class="panel pinned wide">
-          <div class="panel-body">
+          <header class="panel-head awards">
             <h2>AWARDS</h2>
-            <p class="shop-coins" id="awards-count"></p>
+            <span class="panel-count" id="awards-count"></span>
+          </header>
+          <div class="panel-body">
             <div id="award-list"></div>
             <button id="btn-play-games" class="btn hidden">PLAY GAMES</button>
           </div>
@@ -157,9 +166,11 @@
 
       <div id="screen-shop" class="screen hidden">
         <div class="panel pinned">
-          <div class="panel-body">
+          <header class="panel-head shop">
             <h2>PRO SHOP</h2>
-            <p class="shop-coins" id="shop-coins"></p>
+            <span class="panel-count" id="shop-coins"></span>
+          </header>
+          <div class="panel-body">
             <div class="shop-tabs">
               <button class="shop-tab active" data-tab="balls">BALLS</button>
               <button class="shop-tab" data-tab="clubs">CLUBS</button>
@@ -180,8 +191,10 @@
 
       <div id="screen-card" class="screen hidden">
         <div class="panel pinned">
-          <div class="panel-body">
+          <header class="panel-head card">
             <h2 id="card-title">SCORECARD</h2>
+          </header>
+          <div class="panel-body">
             <table id="card-table"></table>
             <p id="card-summary"></p>
           </div>

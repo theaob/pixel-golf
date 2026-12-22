@@ -2,6 +2,45 @@
 const svg = (w, h, body, cls = '') =>
   `<svg class="px-icon ${cls}" viewBox="0 0 ${w} ${h}" width="${w * 2}" height="${h * 2}" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
 
+// Icon drawn as text: one character per pixel, looked up in `colors`; '.' is empty.
+const INK = '#1a1426';
+function grid(rows, colors, cls) {
+  const paths = Object.entries(colors).map(([ch, fill]) => {
+    let d = '';
+    rows.forEach((row, y) => {
+      for (const m of row.matchAll(new RegExp(`${ch}+`, 'g'))) d += `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`;
+    });
+    return d ? `<path fill="${fill}" d="${d}"/>` : '';
+  });
+  return svg(rows[0].length, rows.length, paths.join(''), cls);
+}
+const STAR = [
+  '.....k.....',
+  '....kak....',
+  '....kak....',
+  'kkkkaaakkkk',
+  'kaaaaaaaaak',
+  '.kaaaaaaak.',
+  '..kaaaaak..',
+  '..kaaaaak..',
+  '.kaabbbaak.',
+  '.kbbkkkbbk.',
+  '.kkk...kkk.',
+];
+const TROPHY = [
+  '..kkkkkkk..',
+  'kkkaaaabkkk',
+  'kakaaaabkak',
+  'kakaaaabkak',
+  '.kkaaaabkk.',
+  '..kaaaabk..',
+  '...kaabk...',
+  '....kbk....',
+  '...kaabk...',
+  '..kaaaabk..',
+  '..kkkkkkk..',
+];
+
 export const ICONS = {
   calendar: svg(
     9,
@@ -38,37 +77,17 @@ export const ICONS = {
       '<path fill="#ffd166" d="M3 3h1v1H3zM2 4h3v2H2zM3 6h1v1H3z"/>',
     'flame',
   ),
-  star: svg(
-    7,
-    7,
-    '<path fill="#ffd166" d="M3 0h1v2H3zM0 2h7v1H0zM1 3h5v1H1zM2 4h3v1H2zM1 5h2v1H1zM4 5h2v1H4zM0 6h2v1H0zM5 6h2v1H5z"/>',
-    'star',
-  ),
+  star: grid(STAR, { k: INK, a: '#ffd166', b: '#e0a83a' }, 'star'),
   play: svg(6, 7, '<path fill="currentColor" d="M0 0h2v7H0zM2 1h2v5H2zM4 2h1v3H4zM5 3h1v1H5z"/>', 'play'),
-  trophy: svg(
-    7,
-    7,
-    '<path fill="#ffd166" d="M1 0h5v1H1zM0 1h7v1H0zM0 2h1v1H0zM6 2h1v1H6zM1 2h5v2H1zM2 4h3v1H2zM3 5h1v1H3zM2 6h3v1H2z"/><path fill="#e0a83a" d="M4 1h1v3H4zM2 6h3v1H2z"/>',
-    'trophy',
-  ),
-  trophyEmpty: svg(
-    7,
-    7,
-    '<path fill="#b8a888" d="M1 0h5v1H1zM0 1h7v1H0zM0 2h1v1H0zM6 2h1v1H6zM1 2h5v2H1zM2 4h3v1H2zM3 5h1v1H3zM2 6h3v1H2z"/>',
-    'trophy empty',
-  ),
+  trophy: grid(TROPHY, { k: INK, a: '#ffd166', b: '#e0a83a' }, 'trophy'),
+  trophyEmpty: grid(TROPHY, { k: '#8f8064', a: '#d3c4a0', b: '#bcab84' }, 'trophy empty'),
   lock: svg(
     7,
     8,
     '<path fill="#1a1426" d="M2 0h3v1H2zM1 1h1v3H1zM5 1h1v3H5zM0 3h7v5H0z"/><path fill="#ffd166" d="M3 5h1v2H3z"/>',
     'lock',
   ),
-  starEmpty: svg(
-    7,
-    7,
-    '<path fill="#5a4f6e" d="M3 0h1v2H3zM0 2h7v1H0zM1 3h5v1H1zM2 4h3v1H2zM1 5h2v1H1zM4 5h2v1H4zM0 6h2v1H0zM5 6h2v1H5z"/>',
-    'star empty',
-  ),
+  starEmpty: grid(STAR, { k: INK, a: '#8d8199', b: '#776b85' }, 'star empty'),
 };
 
 export const stars = (n, of = 3) => ICONS.star.repeat(n) + ICONS.starEmpty.repeat(of - n);
