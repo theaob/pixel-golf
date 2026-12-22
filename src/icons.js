@@ -53,7 +53,22 @@ const MEDAL = [
   '..kkkkk..',
 ];
 
+const DICE = [
+  '.kkkkkkkkk.',
+  'kwwwwwwwwwk',
+  'kwrrwwwrrwk',
+  'kwrrwwwrrwk',
+  'kwwwwwwwwwk',
+  'kwwwwrwwwwk',
+  'kwwwwwwwwwk',
+  'kwrrwwwrrwk',
+  'kwrrwwwrrwk',
+  'ksssssssssk',
+  '.kkkkkkkkk.',
+];
+
 export const ICONS = {
+  dice: grid(DICE, { k: INK, w: '#fff6e0', s: '#d9c79c', r: '#ff4f5e' }, 'dice'),
   medal: grid(MEDAL, { k: INK, r: '#ff4f5e', t: '#2fa7b0', b: '#e0a83a', a: '#ffd166' }, 'medal'),
   calendar: svg(
     9,

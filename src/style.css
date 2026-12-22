@@ -881,6 +881,22 @@ tr.total td {
 .course-card:active {
   transform: translateY(2px);
 }
+/* The experimental random map mode sits above the courses. */
+.random-card {
+  width: calc(100% - 6px);
+  margin: 0 3px 12px;
+  --c3: #3a78dc;
+}
+.random-card .cc-map .px-icon {
+  width: 44px;
+  height: 44px;
+}
+.cc-tag {
+  display: inline-block;
+  padding: 2px 7px 1px;
+  background: var(--ink);
+  color: var(--accent);
+}
 /* Mini-map of one of the course's holes on its own ground colour. */
 .cc-map {
   flex: 0 0 62px;

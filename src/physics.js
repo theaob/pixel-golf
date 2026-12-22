@@ -72,6 +72,8 @@ function clearOfWalls(course, x, z) {
   if (!isPlayable(tileAt(course, x, z))) return false;
   const minD = BALL_R + WALL_T / 2 - 1e-3;
   for (const w of course.walls) {
+    // Walls are one tile long, so anything further off can't touch the ball.
+    if (Math.abs(x - (w.ax + w.bx) / 2) > 1 || Math.abs(z - (w.az + w.bz) / 2) > 1) continue;
     const ex = w.bx - w.ax, ez = w.bz - w.az;
     const k = Math.max(0, Math.min(1, ((x - w.ax) * ex + (z - w.az) * ez) / (ex * ex + ez * ez)));
     if (Math.hypot(x - (w.ax + ex * k), z - (w.az + ez * k)) < minD) return false;
