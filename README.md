@@ -45,6 +45,8 @@ The Pro Shop sells five kinds of items: **balls** (including patterned ones), **
 ## Keep-coming-back features
 
 - **Daily Hole:** a new procedurally generated hole every day (`src/daily.js`), the same for everyone on that date. Your first finish of the day counts; replays are for fun. `npm test` plays 45 days of generated holes with the bot, and `node tests/daily.test.js 365` checks a full year.
+- **Weekly Cup:** three generated holes shared by everyone for a week (`src/cup.js`). The best three-hole total of the week counts; the first finish pays 20–40 coins and retries pay none. It turns over on Sunday 07:00 UTC, together with Play Games' weekly leaderboards.
+- **Race your best:** replaying a hole shows your best run as a faded ball that plays its shots alongside yours (`src/ghost.js`). Runs are stored on the device only. Toggle it in the pause menu.
 - **Streak:** finishing the daily hole on consecutive days grows a 🔥 streak that boosts the coin reward.
 - **Daily gift:** coins for opening the game each day, growing for consecutive days.
 - **Stars:** every hole awards 1–3 stars (finish / par / under par). Each course has 12 holes and 36 stars to collect, and new stars pay a bonus.
@@ -115,12 +117,12 @@ All ids live in [`playgames.json`](playgames.json) and aren't secret:
 
 - `projectId`: the Play Games project id, which is the numeric prefix of the OAuth client id (`918031495705`). It goes into the manifest's `com.google.android.gms.games.APP_ID`.
 - `achievements`: one slot per award id in `src/unlockables.js`. Paste the Play Console achievement id (`CgkI…`) next to each award. Empty slots are skipped.
-- `leaderboards`: `stars` (total stars, higher is better) and `bestStreak` (longest daily streak). Empty slots are skipped.
+- `leaderboards`: `stars` (total stars, higher is better), `bestStreak` (longest daily streak) and `cup` (Weekly Cup points). Empty slots are skipped.
 
 Play Console setup (Grow users → Play Games Services → Setup and management → Configuration):
 
 1. **Credentials:** add an Android credential for package `com.onurbaykal.pixelgolf` with the **upload key** SHA-1 (CI's debug APKs and the AAB are signed with it), and a second one with the **app signing key** SHA-1 from *Test and release → App integrity* (copies installed from Google Play). Without a credential matching the installed copy's signature, sign-in fails silently.
-2. **Achievements / Leaderboards:** [`docs/play-games.md`](docs/play-games.md) lists all 16 achievements and both leaderboards. `bash scripts/play-games/build.sh` builds a zip that Play Console's *Import achievements* takes as is (CSV plus icons). Then copy the ids into `playgames.json`.
+2. **Achievements / Leaderboards:** [`docs/play-games.md`](docs/play-games.md) lists all 16 achievements and the three leaderboards. `bash scripts/play-games/build.sh` builds a zip that Play Console's *Import achievements* takes as is (CSV plus icons). Then copy the ids into `playgames.json`.
 3. **Testers:** until the configuration is published, only accounts listed under *Testers* can sign in.
 
 (store/README.md) has the listing text, icon, feature graphic, screenshots and the answers for Play Console's content rating, data safety and ads forms, plus the console steps.

@@ -277,24 +277,27 @@ export function isConnected(level) {
 
 const cache = new Map();
 
-export function dailyLevel(key = dateKey()) {
-  if (cache.has(key)) return cache.get(key);
-  const base = hash(`pixel-golf:${key}`);
+// One generated hole per seed text. Also used by the weekly cup.
+export function generateHole(seed) {
+  const base = hash(seed);
   let level = null;
   for (let i = 0; !level && i < 50; i++) {
     level = attempt(rng(base + i * 7919));
     if (level && !isConnected(level)) level = null;
   }
   const r = rng(base ^ 0x9e3779b9);
-  const n = dayNumber(key);
-  const out = {
+  return {
     name: `${NAMES_A[Math.floor(r() * NAMES_A.length)]} ${NAMES_B[Math.floor(r() * NAMES_B.length)]}`,
     par: level.par,
     map: level.map,
     heights: level.heights,
     features: level.features,
-    daily: { key, number: n },
   };
+}
+
+export function dailyLevel(key = dateKey()) {
+  if (cache.has(key)) return cache.get(key);
+  const out = { ...generateHole(`pixel-golf:${key}`), daily: { key, number: dayNumber(key) } };
   cache.set(key, out);
   return out;
 }

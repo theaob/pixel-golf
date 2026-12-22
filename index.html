@@ -63,10 +63,18 @@
             <span class="logo-word logo-pixel" aria-hidden="true">PIXEL</span>
             <span class="logo-word logo-golf" aria-hidden="true">G<span class="logo-ball"></span>LF</span>
           </h1>
-          <button id="btn-daily" class="btn big daily">
-            <span class="daily-label"><span class="btn-icon" data-icon="calendar"></span>Daily Hole</span>
-            <span class="daily-sub" id="daily-sub"></span>
-          </button>
+          <div class="btn-row event-row">
+            <button id="btn-daily" class="btn daily">
+              <span class="btn-icon" data-icon="calendar"></span>
+              <span class="daily-label">Daily Hole</span>
+              <span class="daily-sub" id="daily-sub"></span>
+            </button>
+            <button id="btn-cup" class="btn">
+              <span class="btn-icon" data-icon="medal"></span>
+              <span class="daily-label">Weekly Cup</span>
+              <span class="daily-sub" id="cup-sub"></span>
+            </button>
+          </div>
           <button id="btn-save-streak" class="btn ad hidden"></button>
           <button id="btn-courses" class="btn big">
             <span class="daily-label"><span class="btn-icon" data-icon="flag"></span>Courses</span>
@@ -88,7 +96,10 @@
             <button id="btn-restart" class="btn">RESTART</button>
             <button id="btn-scorecard" class="btn">SCORECARD</button>
           </div>
-          <button id="btn-sound" class="btn">SOUND: ON</button>
+          <div class="btn-row">
+            <button id="btn-sound" class="btn">SOUND: ON</button>
+            <button id="btn-ghost" class="btn">GHOST: ON</button>
+          </div>
           <button id="btn-reminders" class="btn hidden">REMINDERS: OFF</button>
           <button id="btn-privacy" class="btn ghost hidden">PRIVACY OPTIONS</button>
           <button id="btn-quit" class="btn ghost">QUIT</button>
@@ -197,6 +208,14 @@
           <div class="panel-body">
             <table id="card-table"></table>
             <p id="card-summary"></p>
+            <p id="card-note" class="hidden"></p>
+            <div id="cup-actions" class="hidden">
+              <button id="btn-cup-again" class="btn big">TRY AGAIN</button>
+              <div class="btn-row">
+                <button id="btn-cup-share" class="btn">SHARE</button>
+                <button id="btn-cup-board" class="btn">RANKING</button>
+              </div>
+            </div>
           </div>
           <div class="panel-foot">
             <button id="btn-card-close" class="btn">BACK</button>

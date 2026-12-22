@@ -206,6 +206,7 @@ ICONS = {
     'all-courses': ('trophy', (43, 106, 79), ''),
     'lb-stars': ('star', (43, 106, 79), ''),
     'lb-streak': ('flame', (43, 106, 79), ''),
+    'lb-cup': ('trophy', (22, 128, 138), '3'),
 }
 
 

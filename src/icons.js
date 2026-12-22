@@ -41,7 +41,20 @@ const TROPHY = [
   '..kkkkkkk..',
 ];
 
+const MEDAL = [
+  'krrk.kttk',
+  'krrkkkttk',
+  '.krrkttk.',
+  '..kkkkk..',
+  '.kaaaaak.',
+  '.kaabbak.',
+  '.kaabbak.',
+  '.kbaaabk.',
+  '..kkkkk..',
+];
+
 export const ICONS = {
+  medal: grid(MEDAL, { k: INK, r: '#ff4f5e', t: '#2fa7b0', b: '#e0a83a', a: '#ffd166' }, 'medal'),
   calendar: svg(
     9,
     9,

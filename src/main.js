@@ -11,6 +11,8 @@ import { CourseView, createBallMesh, setBallSkin, createClubMesh, setClubColors,
 import { Sfx } from './audio.js';
 import { native } from './native.js';
 import { dailyLevel, dateKey } from './daily.js';
+import { cupCourse, cupNumber, cupPoints, cupTimeLeft } from './cup.js';
+import { createGhosts, createRecorder, createPlayer } from './ghost.js';
 import { createProgress, SKINS, CLUBS, CATALOG, FREE_COINS_AD, SAVE_KEY } from './progress.js';
 import { AWARDS, awardById } from './unlockables.js';
 import { createAds } from './ads.js';
@@ -31,7 +33,7 @@ const MAX_STROKES = 10;
 let course = COURSES[0]; // the course being played
 let LEVELS = course.holes;
 const holeNo = (i) => course.firstHole + i;
-const holeId = (i) => holeKey(course, i);
+const holeId = (i) => (course.cup ? `cup:${course.cup.number}:${i}` : holeKey(course, i));
 const $ = (id) => document.getElementById(id);
 for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = ICONS[el.dataset.icon] ?? '';
 
@@ -50,6 +52,8 @@ const storage = {
   },
 };
 const progress = createProgress(storage);
+const ghosts = createGhosts(storage);
+ghosts.pruneCups(`cup:${cupNumber()}:`);
 progress.onChange((d) => native.backup(JSON.stringify(d)));
 
 const ads = createAds({
@@ -155,6 +159,14 @@ const shadowBlob = new THREE.Mesh(
 );
 shadowBlob.rotation.x = -Math.PI / 2;
 scene.add(shadowBlob);
+
+// The ghost of your best run: a plain faded ball without a shadow.
+const ghostMesh = new THREE.Mesh(
+  new THREE.IcosahedronGeometry(BALL_R, 1),
+  new THREE.MeshBasicMaterial({ color: 0xd9ecff, transparent: true, opacity: 0.55, depthWrite: false }),
+);
+ghostMesh.visible = false;
+scene.add(ghostMesh);
 
 const AIM_DOTS = 48;
 const aimGroup = new THREE.Group();
@@ -308,6 +320,9 @@ function startHole(i) {
   loadHole(i);
   game.preShot = null;
   game.mulliganUsed = false;
+  game.recorder = createRecorder();
+  const best = ghosts.enabled && !course.daily ? ghosts.best(holeId(i)) : null;
+  game.ghost = best && createPlayer(best.shots);
   aim.dir.set(game.course.hole.x - game.course.tee.x, game.course.hole.z - game.course.tee.z).normalize();
   game.state = 'aim';
   cam.overview = false;
@@ -316,7 +331,9 @@ function startHole(i) {
   cam.wpp = ov.wpp;
   cam.target.copy(ov.target);
   game.introTimer = 1.6;
-  showBanner(course.daily ? `DAILY #${course.daily.number}` : `HOLE ${holeNo(i)}`, `${LEVELS[i].name.toUpperCase()}<br>PAR ${LEVELS[i].par}`, 2200);
+  const title = course.daily ? `DAILY #${course.daily.number}` : course.cup ? `HOLE ${i + 1}/${LEVELS.length}` : `HOLE ${holeNo(i)}`;
+  const race = best ? `<br><span class="banner-race">RACE YOUR BEST: ${best.strokes}</span>` : '';
+  showBanner(title, `${LEVELS[i].name.toUpperCase()}<br>PAR ${LEVELS[i].par}${race}`, 2200);
   setHint(true);
 }
 
@@ -337,8 +354,11 @@ function startDaily() {
   newGame(dailyCourse(game.dailyKey));
 }
 
-// `which` is an index into COURSES or a course object (the daily).
-// `which` is an index into COURSES or a course object (the daily).
+function startCup() {
+  newGame(cupCourse(cupNumber()));
+}
+
+// `which` is an index into COURSES or a course object (the daily or the cup).
 // `single` plays just that hole (practice from the hole list).
 function newGame(which = 0, single = null) {
   course = typeof which === 'number' ? COURSES[which] : which;
@@ -372,7 +392,8 @@ function holeFinished(pickedUp = false) {
   game.stateTimer = 0;
   const good = strokes <= par;
   const lockedBefore = COURSES.filter((c) => !isUnlocked(c));
-  const reward = course.daily ? null : progress.recordHole(holeId(game.holeIndex), strokes, par, pickedUp);
+  if (!pickedUp && !course.daily) ghosts.save(holeId(game.holeIndex), strokes, game.recorder.shots);
+  const reward = course.daily || course.cup ? null : progress.recordHole(holeId(game.holeIndex), strokes, par, pickedUp);
   ads.holeFinished();
   game.lastReward = reward;
   setTimeout(checkAwards, 1200);
@@ -385,6 +406,7 @@ function holeFinished(pickedUp = false) {
       sub = `<div class="banner-stars">${starIcons(reward.stars)}</div>${sub}`;
       if (reward.coins) sub += `<br><span class="banner-coins">${ICONS.coin}+${reward.coins}</span>`;
     }
+    if (course.cup && game.holeIndex > 0) sub += `<br>TOTAL ${game.scores.reduce((a, b) => a + b, 0)}`;
     showBanner(pickedUp ? 'PICKED UP' : resultName(strokes, par), sub, 0);
     $('btn-next').classList.remove('hidden');
     if (ads.available && reward && reward.coins > 0) holeMulti.show(reward.coins);
@@ -430,6 +452,13 @@ function finishRound() {
   }
   const total = game.scores.reduce((a, b) => a + b, 0);
   const par = LEVELS.reduce((a, l) => a + l.par, 0);
+  if (course.cup) {
+    const res = progress.recordCup(course.cup.number, total, par);
+    checkAwards();
+    endTrial();
+    showScorecard(true, res.isBest && !res.first, res);
+    return;
+  }
   const { isBest } = progress.recordRound(course.id, total, par);
   checkAwards();
   endTrial();
@@ -550,7 +579,13 @@ function syncPlayGames() {
       return { award: a.id, done: progress.hasAward(a.id), steps: isIncremental(a) ? Math.min(v, goal) : null };
     }),
   );
-  playGames.submit({ stars: totalStars(), bestStreak: progress.bestStreak() });
+  const cup = cupCourse(cupNumber());
+  const cupTotal = progress.cupBest(cup.cup.number);
+  playGames.submit({
+    stars: totalStars(),
+    bestStreak: progress.bestStreak(),
+    cup: cupTotal == null ? null : cupPoints(cupTotal, cup.par),
+  });
 }
 
 function renderAwards() {
@@ -614,6 +649,7 @@ function handleEvents(events) {
         vibrate(10);
         break;
       case 'sink': {
+        game.recorder.end(game.course.hole.x, game.course.hole.z);
         sfx.sink();
         vibrate([20, 40, 30]);
         game.sinkAnim = 0.001;
@@ -640,6 +676,7 @@ function handleEvents(events) {
         break;
       case 'water': {
         const oob = !!e.oob;
+        game.recorder.end(e.x, e.z);
         if (!oob) progress.bump('splashes');
         const lava = game.theme.lava && !oob;
         if (oob) sfx.tone(600, 0.5, { type: 'triangle', vol: 0.2, slide: -500 });
@@ -658,6 +695,7 @@ function handleEvents(events) {
         break;
       }
       case 'stop':
+        game.recorder.end(b.x, b.z);
         afterStop();
         break;
     }
@@ -858,6 +896,8 @@ function cancelAim() {
 function takeShot() {
   game.preShot = { x: game.ball.x, z: game.ball.z, strokes: game.strokes };
   game.strokes += 1;
+  game.recorder.begin(game.ball.x, game.ball.z);
+  game.ghost?.shot(game.recorder.shots.length - 1);
   shoot(game.ball, aim.dir.x, aim.dir.y, aim.power, progress.club().power);
   swing.t = 0.45;
   swing.from = -(0.12 + 0.55 * aim.power);
@@ -912,7 +952,7 @@ function updateAimVisual(dt = 1 / 60) {
       clubMesh.rotation.y = Math.atan2(-aim.dir.y, aim.dir.x);
     }
   }
-  $('btn-undo').classList.toggle('hidden', !(ads.available && canAim() && game.preShot && !game.mulliganUsed));
+  $('btn-undo').classList.toggle('hidden', !(ads.available && !course.cup && canAim() && game.preShot && !game.mulliganUsed));
   const bar = $('power');
   bar.classList.toggle('hidden', !show || demo);
   $('power-fill').style.width = `${Math.round(aim.power * 100)}%`;
@@ -932,7 +972,9 @@ function powerColor(p) {
 
 function updateHud() {
   $('hud-hole-label').textContent = course.daily ? 'DAILY' : 'HOLE';
-  $('hud-hole').textContent = course.daily ? `#${course.daily.number}` : holeNo(game.holeIndex);
+  $('hud-hole').textContent = course.daily
+    ? `#${course.daily.number}`
+    : course.cup ? `${game.holeIndex + 1}/${LEVELS.length}` : holeNo(game.holeIndex);
   $('hud-par').textContent = LEVELS[game.holeIndex].par;
   $('hud-strokes').textContent = game.strokes;
 }
@@ -959,7 +1001,8 @@ function hideScreens() {
   for (const el of document.querySelectorAll('.screen')) el.classList.add('hidden');
 }
 
-function showScorecard(final, isBest) {
+// `cup` is the result from progress.recordCup when a cup round just ended.
+function showScorecard(final, isBest, cup = null) {
   const rows = LEVELS.map((l, i) => {
     const s = game.scores[i];
     const cls = s == null ? 'none' : s < l.par ? 'under' : s === l.par ? 'even' : 'over';
@@ -974,7 +1017,18 @@ function showScorecard(final, isBest) {
     ? `${diff === 0 ? 'EVEN PAR' : diff > 0 ? `+${diff}` : diff} ${isBest ? '· NEW BEST!' : ''}`
     : `${diff === 0 ? 'EVEN' : diff > 0 ? `+${diff}` : diff} SO FAR`;
   $('card-title').textContent = final ? `${course.name.toUpperCase()} DONE` : 'SCORECARD';
-  $('btn-card-close').textContent = final ? 'PLAY AGAIN' : 'BACK';
+  $('btn-card-close').textContent = final ? (cup ? 'DONE' : 'PLAY AGAIN') : 'BACK';
+  $('screen-card').querySelector('.panel-head').classList.toggle('cup', !!course.cup);
+  $('card-note').classList.toggle('hidden', !cup);
+  $('cup-actions').classList.toggle('hidden', !cup);
+  if (cup) {
+    const n = course.cup.number;
+    $('card-title').textContent = `WEEKLY CUP #${n}`;
+    $('card-note').innerHTML = `${cup.coins ? `${ICONS.coin} +${cup.coins} · ` : `BEST THIS WEEK ${cup.best} · `}ENDS IN ${cupTimeLeft(n)}`;
+    $('btn-cup-board').classList.toggle('hidden', !playGames.canShowLeaderboard('cup'));
+    const vsPar = diff === 0 ? 'even par' : diff > 0 ? `+${diff}` : String(diff);
+    game.shareText = `The AoB's Pixel Golf Weekly Cup #${n} ⛳\n${total} strokes over ${LEVELS.length} holes (${vsPar})\n${SHARE_URL}`;
+  }
   $('btn-card-close').dataset.final = final ? '1' : '';
   hideScreens();
   $('screen-card').classList.remove('hidden');
@@ -1162,8 +1216,14 @@ function refreshTitle() {
   const n = daily.daily.number;
   $('daily-sub').innerHTML =
     done != null
-      ? `#${n} DONE · ${done} STROKE${done === 1 ? '' : 'S'}<br>NEXT IN ${untilMidnight()}`
-      : `#${n} · PAR ${daily.par}${streak ? '<br>KEEP YOUR STREAK GOING!' : ''}`;
+      ? `DONE IN ${done}<br>NEXT ${untilMidnight()}`
+      : `#${n} · PAR ${daily.par}<br>${untilMidnight()} LEFT`;
+  const cup = cupCourse(cupNumber());
+  const cupBest = progress.cupBest(cup.cup.number);
+  $('cup-sub').innerHTML =
+    `${cupBest != null ? `BEST ${cupBest}` : `#${cup.cup.number}`} · PAR ${cup.par}<br>${cupTimeLeft(cup.cup.number)} LEFT`;
+  $('btn-cup').querySelector('.badge')?.remove();
+  if (cupBest == null) $('btn-cup').insertAdjacentHTML('beforeend', '<span class="badge">NEW</span>');
   $('btn-daily').querySelector('.badge')?.remove();
   if (done == null) $('btn-daily').insertAdjacentHTML('beforeend', '<span class="badge">NEW</span>');
   refreshAdButtons();
@@ -1481,6 +1541,7 @@ function setPaused(p) {
   game.paused = p;
   $('screen-menu').classList.toggle('hidden', !p);
   $('btn-sound').textContent = `SOUND: ${sfx.enabled ? 'ON' : 'OFF'}`;
+  $('btn-ghost').textContent = `GHOST: ${ghosts.enabled ? 'ON' : 'OFF'}`;
   $('btn-reminders').classList.toggle('hidden', !native.canRemind);
   $('btn-reminders').textContent = `REMINDERS: ${progress.data.reminders.enabled ? 'ON' : 'OFF'}`;
   if (p) cancelAim();
@@ -1495,6 +1556,8 @@ function bind(id, fn) {
   });
 }
 bind('btn-daily', startDaily);
+bind('btn-cup', startCup);
+bind('btn-cup-again', startCup);
 bind('btn-save-streak', async () => {
   if ((await watchAd()) && progress.saveStreak(dateKey())) {
     sfx.fanfare(true);
@@ -1542,6 +1605,8 @@ bind('btn-undo', async () => {
     game.ball.x = p.x;
     game.ball.z = p.z;
     game.strokes = p.strokes;
+    game.recorder.undo();
+    game.ghost?.rewind(game.recorder.shots.length);
     game.mulliganUsed = true;
     game.preShot = null;
     updateHud();
@@ -1585,9 +1650,15 @@ bind('btn-shop', () => {
   $('screen-shop').classList.remove('hidden');
 });
 bind('btn-shop-close', showTitle);
-bind('btn-share', async () => {
+async function shareResult() {
   const r = await native.share(game.shareText);
   if (r === 'copied') toast('COPIED TO CLIPBOARD');
+}
+bind('btn-share', shareResult);
+bind('btn-cup-share', shareResult);
+bind('btn-cup-board', async () => {
+  if (!(await playGames.showLeaderboard('cup'))) toast('PLAY GAMES UNAVAILABLE');
+  else syncPlayGames();
 });
 bind('btn-remind', async () => {
   if (await enableReminders()) $('btn-remind').classList.add('hidden');
@@ -1630,7 +1701,9 @@ bind('btn-menu', () => setPaused(!game.paused));
 bind('btn-resume', () => setPaused(false));
 bind('btn-restart', () => {
   setPaused(false);
-  startHole(game.holeIndex);
+  // A cup is one three-hole score, so restarting means the whole cup.
+  if (course.cup) newGame(course);
+  else startHole(game.holeIndex);
 });
 bind('btn-scorecard', () => {
   setPaused(false);
@@ -1640,6 +1713,10 @@ bind('btn-scorecard', () => {
 bind('btn-sound', () => {
   sfx.setEnabled(!sfx.enabled);
   $('btn-sound').textContent = `SOUND: ${sfx.enabled ? 'ON' : 'OFF'}`;
+});
+bind('btn-ghost', () => {
+  ghosts.setEnabled(!ghosts.enabled);
+  $('btn-ghost').textContent = `GHOST: ${ghosts.enabled ? 'ON' : 'OFF'}`;
 });
 bind('btn-quit', () => {
   setPaused(false);
@@ -1716,8 +1793,10 @@ function update(realDt) {
           spawnTrail(b, co);
         }
       }
+      if (b.moving) game.recorder.sample(dt, b.x, b.z);
       handleEvents(events);
     }
+    game.ghost?.advance(dt);
 
     // Pistons can shove a ball that's sitting still (no stroke counted).
     if (game.state === 'aim' && co.blocks.length && pushResting(b, co, game.time)) {
@@ -1763,6 +1842,11 @@ function update(realDt) {
   ballMesh.position.set(bx, by, bz);
   shadowBlob.visible = ballMesh.visible && !sinking;
   shadowBlob.position.set(bx + 0.03, heightAt(co, bx, bz) + 0.004, bz + 0.02);
+
+  // Ghost of your best run, hidden while it sits on top of your own ball.
+  const gp = game.state === 'title' || !ghosts.enabled ? null : game.ghost?.position();
+  ghostMesh.visible = !!gp && Math.hypot(gp[0] - bx, gp[1] - bz) > BALL_R * 1.5;
+  if (ghostMesh.visible) ghostMesh.position.set(gp[0], heightAt(co, gp[0], gp[1]) + BALL_R, gp[1]);
 
   // Flag hops when you sink it.
   if (game.view.flag) {
@@ -1834,7 +1918,7 @@ document.addEventListener(
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 // Debug hook for automated tests.
-window.__pixelGolf = { cam, aim, game, progress, startDaily, showTitle, COURSES, shootAt: (dx, dz, p) => { aim.dir.set(dx, dz).normalize(); aim.power = p; takeShot(); }, startHole, newGame };
+window.__pixelGolf = { cam, aim, game, progress, ghosts, startDaily, startCup, showTitle, COURSES, shootAt: (dx, dz, p) => { aim.dir.set(dx, dz).normalize(); aim.power = p; takeShot(); }, startHole, newGame };
 
 showTitle();
 frame();

@@ -26,7 +26,8 @@ the harder courses that unlock later.
 Earning rates: a hole pays 2–6 coins, plus 5 for each star earned for the
 first time and 10 for a hole-in-one. The daily hole pays 15–45 coins depending
 on streak length, plus bonuses for beating par (+5) or a hole-in-one (+15),
-and the daily gift pays 5–20. Awards add 570 coins in total. Everything in the
+and the daily gift pays 5–20. The first finish of each
+Weekly Cup pays 20–40. Awards add 570 coins in total. Everything in the
 shop costs about 6,500 coins, while a first full run through every course and
 star pays roughly 2,000 (about 4,400–4,700 with coin multiplier ads). So the
 cheaper clubs and skins still come quickly, but the Golden club and a full
