@@ -29,8 +29,10 @@ android {
             }
         }
     }
-    // AdMob app id: Google's TEST id for debug builds; release builds use the
-    // real one from ../admob.json (or the ADMOB_APP_ID env var, if set).
+    // AdMob app id from ../admob.json (or the ADMOB_APP_ID env var, if set).
+    // Debug builds use it too: Google looks up the consent message by app id,
+    // so with the test app id the consent check fails, and statistics and map
+    // ratings stay off. Their ad units are still Google's test ones (src/ads.js).
     def admobTestAppId = "ca-app-pub-3940256099942544~3347511713"
     def admobConfig = new groovy.json.JsonSlurper().parse(rootProject.file('../admob.json'))
     // Play Games Services project id (numeric prefix of the OAuth client id),
@@ -38,15 +40,14 @@ android {
     // the upload key, which needs its own OAuth credential in Play Console.
     def playGamesConfig = new groovy.json.JsonSlurper().parse(rootProject.file('../playgames.json'))
     defaultConfig.resValue "string", "game_services_project_id", playGamesConfig.projectId.toString()
+    defaultConfig.resValue "string", "admob_app_id", (System.getenv("ADMOB_APP_ID") ?: admobConfig.appId ?: admobTestAppId)
     buildTypes {
         debug {
-            resValue "string", "admob_app_id", admobTestAppId
             // Sign debug builds with the upload key too (when CI provides it),
             // so each new test APK installs over the previous one.
             if (keystorePath) signingConfig signingConfigs.release
         }
         release {
-            resValue "string", "admob_app_id", (System.getenv("ADMOB_APP_ID") ?: admobConfig.appId ?: admobTestAppId)
             if (keystorePath) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

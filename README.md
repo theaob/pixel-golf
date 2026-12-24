@@ -105,7 +105,7 @@ keytool -genkeypair -v -keystore pixelgolf-upload.jks -alias upload \
 | `ANDROID_KEY_ALIAS` | `upload` |
 | `ANDROID_KEY_PASSWORD` | the key password (same as the keystore password unless you set a different one) |
 
-**4. Fill in `admob.json`** at the repo root with your AdMob app ID and the rewarded and interstitial ad unit IDs. These aren't secret; they ship inside the app. Only signed release builds use them. Repository variables `ADMOB_APP_ID`, `ADMOB_REWARDED` and `ADMOB_INTERSTITIAL` override the file if set. The release build stops with a clear error if an ID is missing, malformed or still Google's test ID.
+**4. Fill in `admob.json`** at the repo root with your AdMob app ID and the rewarded and interstitial ad unit IDs. These aren't secret; they ship inside the app. Every build uses the app ID (the consent message belongs to it), but only signed release builds use the ad units. Repository variables `ADMOB_APP_ID`, `ADMOB_REWARDED` and `ADMOB_INTERSTITIAL` override the file if set. The release build stops with a clear error if an ID is missing, malformed or still Google's test ID.
 
 **5. Push (or re-run the workflow)**, then download the `.aab` from the run's Artifacts and upload it in Play Console (start with *Testing → Internal testing*). Keep **Play App Signing** on (the default): Google holds the final app-signing key, and your upload key can be reset through Play support if it's ever lost.
 

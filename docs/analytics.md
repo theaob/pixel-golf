@@ -28,7 +28,7 @@ The Android manifest starts Firebase with every consent type denied and Crashlyt
 | EEA/UK/CH, from the TCF answer (Google vendor 755 plus purposes) | purpose 1 and 8 or 9 | 1 / 1+7 / 1+3+4 | follows analytics |
 | Consent check failed, or no answer within 15 s | denied | denied | off |
 
-The privacy options form (pause menu) re-applies consent. **Pause menu → Share stats** turns all collection off (`setAnalyticsCollectionEnabled(false)`, Crashlytics off). Events before consent is known are queued (up to 100) and then sent.
+A failed check is repeated each time the player returns to the title screen. The privacy options form (pause menu) re-applies consent. **Pause menu → Share stats** turns all collection off (`setAnalyticsCollectionEnabled(false)`, Crashlytics off). Events before consent is known are queued (up to 100) and then sent.
 
 ## Events
 
@@ -58,6 +58,12 @@ In Firebase, register the parameters you want in reports as **custom dimensions/
 ## Random map feedback
 
 After a random map, players can give it 1–5 stars or report a problem; the pause menu has the report too, for maps that can't be finished. The game only asks when the answer would really be recorded: on Android, with Firebase set up, consent given where it's needed, and Share stats on.
+
+If the stars don't show after a random map on Android:
+
+1. **Pause menu has no SHARE STATS button:** the build has no Firebase (`GOOGLE_SERVICES_JSON` secret).
+2. **SHARE STATS is OFF:** turn it on.
+3. **It's ON:** the consent check failed or was declined. Publish the message in AdMob → Privacy & messaging for this app (needed even for players outside the EEA, because without one the check itself fails), then reopen the game. If it was declined, change it under Pause menu → Privacy options.
 
 To read the answers, first register these in Google Analytics → **Admin → Custom definitions** (they only collect from then on, so do it before release):
 

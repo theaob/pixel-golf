@@ -17,8 +17,8 @@ console.log('ads pacing: ok');
 // start-up is retried on the next ad request, and errors are reported.
 import { createAds, RETRY_MS } from '../src/ads.js';
 
-function fakeAdmob({ startFails = 0, loadFails = 0, consentFails = false } = {}) {
-  const calls = { init: 0, rewardLoads: 0, interLoads: 0, lastOpts: null };
+function fakeAdmob({ startFails = 0, loadFails = 0, consentFails = 0 } = {}) {
+  const calls = { init: 0, consent: 0, rewardLoads: 0, interLoads: 0, lastOpts: null };
   const err = (code) => Object.assign(new Error('No fill.'), { code: String(code) });
   return {
     calls,
@@ -28,7 +28,8 @@ function fakeAdmob({ startFails = 0, loadFails = 0, consentFails = false } = {})
     },
     addListener() {},
     async requestConsentInfo() {
-      if (consentFails) throw new Error("Publisher misconfiguration: Failed to read publisher's account configuration");
+      calls.consent += 1;
+      if (consentFails-- > 0) throw new Error("Publisher misconfiguration: Failed to read publisher's account configuration");
       return { status: 'OBTAINED', canRequestAds: true, privacyOptionsRequirementStatus: 'NOT_REQUIRED' };
     },
     async prepareRewardVideoAd(opts) {
@@ -82,7 +83,7 @@ const quiet = () => {};
 {
   // The consent check fails (no privacy message published in AdMob): ads still
   // load, as non-personalized, instead of every ad failing.
-  const admob = fakeAdmob({ consentFails: true });
+  const admob = fakeAdmob({ consentFails: 99 });
   const ads = createAds({ isNative: true, progress, admob, log: quiet, setTimer: () => {} });
   await ads.init();
   assert.equal(ads.lastError, null);
@@ -94,6 +95,21 @@ const quiet = () => {};
   const admob = fakeAdmob();
   const ads = createAds({ isNative: true, progress, admob, log: quiet, setTimer: () => {} });
   await ads.init();
+  assert.equal(admob.calls.lastOpts.npa, undefined);
+}
+{
+  // A consent check that failed at launch (offline) is repeated from the menu,
+  // and analytics hears the new answer. One that worked isn't repeated.
+  const admob = fakeAdmob({ consentFails: 1 });
+  const heard = [];
+  const ads = createAds({ isNative: true, progress, admob, log: quiet, setTimer: () => {}, onConsent: (c) => heard.push(c.failed) });
+  await ads.init();
+  await Promise.all([ads.recheckConsent(), ads.recheckConsent()]);
+  await ads.recheckConsent();
+  assert.deepEqual(heard, [true, false]);
+  assert.equal(admob.calls.consent, 2);
+  await ads.rewarded(); // the ad loaded before the answer
+  await new Promise((r) => setImmediate(r));
   assert.equal(admob.calls.lastOpts.npa, undefined);
 }
 console.log('ads loading: ok');
