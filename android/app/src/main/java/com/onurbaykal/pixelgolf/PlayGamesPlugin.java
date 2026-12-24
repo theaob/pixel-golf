@@ -103,8 +103,10 @@ public class PlayGamesPlugin extends Plugin {
             return;
         }
         // Leaderboards keep each player's best, so resubmitting is harmless.
-        PlayGames.getLeaderboardsClient(getActivity()).submitScore(id, score);
-        call.resolve();
+        // Resolve once Play Games has it, so a leaderboard opened next shows it.
+        PlayGames.getLeaderboardsClient(getActivity()).submitScoreImmediate(id, score)
+            .addOnSuccessListener(r -> call.resolve())
+            .addOnFailureListener(e -> call.reject(e.getMessage()));
     }
 
     @PluginMethod
