@@ -21,6 +21,8 @@ export function leaderboardScores(stats, cfg = config) {
 
 export function createPlayGames({ isNative, plugin = Plugin, cfg = config }) {
   let player = null; // { playerId, displayName } once signed in
+  let lastError = null; // why the last sign-in failed, e.g. 'code 10'
+
   const unlocked = new Set();
   const stepsSent = new Map();
 
@@ -40,6 +42,9 @@ export function createPlayGames({ isNative, plugin = Plugin, cfg = config }) {
     get player() {
       return player;
     },
+    get lastError() {
+      return lastError;
+    },
     hasAchievements: Object.values(cfg.achievements || {}).some(Boolean),
     hasLeaderboards: Object.values(cfg.leaderboards || {}).some(Boolean),
 
@@ -48,6 +53,7 @@ export function createPlayGames({ isNative, plugin = Plugin, cfg = config }) {
       if (!isNative) return false;
       const res = await call(interactive ? 'signIn' : 'isAuthenticated');
       player = res?.authenticated ? { playerId: res.playerId, displayName: res.displayName } : null;
+      lastError = player ? null : res?.errorCode != null ? `code ${res.errorCode}` : res ? 'not signed in' : 'no response';
       return !!player;
     },
 

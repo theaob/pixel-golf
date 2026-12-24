@@ -76,6 +76,13 @@ assert.deepEqual(calls, [
 // A failing plugin never throws into the game.
 const broken = createPlayGames({ isNative: true, plugin: { isAuthenticated: async () => { throw new Error('x'); } }, cfg });
 assert.equal(await broken.connect(), false);
+assert.equal(broken.lastError, 'no response');
+
+// A failed sign-in keeps its status code for the toast.
+const refused = createPlayGames({ isNative: true, plugin: { signIn: async () => ({ authenticated: false, errorCode: 10 }) }, cfg });
+assert.equal(await refused.connect(true), false);
+assert.equal(refused.lastError, 'code 10');
+assert.equal(pg.lastError, null);
 
 // On the web it stays off.
 const web = createPlayGames({ isNative: false, plugin, cfg });

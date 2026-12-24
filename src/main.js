@@ -1830,7 +1830,7 @@ bind('btn-awards', () => {
 });
 bind('btn-awards-close', showTitle);
 bind('btn-play-games', async () => {
-  if (!(await playGames.showAchievements())) toast('PLAY GAMES UNAVAILABLE');
+  if (!(await playGames.showAchievements())) toast(playGames.lastError ? `PLAY GAMES: ${playGames.lastError.toUpperCase()}` : 'PLAY GAMES UNAVAILABLE');
   else syncPlayGames();
 });
 bind('btn-shop', () => {
@@ -1847,7 +1847,7 @@ async function shareResult() {
 bind('btn-share', shareResult);
 bind('btn-cup-share', shareResult);
 bind('btn-cup-board', async () => {
-  if (!(await playGames.showLeaderboard('cup'))) toast('PLAY GAMES UNAVAILABLE');
+  if (!(await playGames.showLeaderboard('cup'))) toast(playGames.lastError ? `PLAY GAMES: ${playGames.lastError.toUpperCase()}` : 'PLAY GAMES UNAVAILABLE');
   else syncPlayGames();
 });
 bind('btn-remind', async () => {
