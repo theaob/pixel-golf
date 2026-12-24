@@ -24,6 +24,7 @@ import { themeFor } from './themes.js';
 import { createMultiSlider } from './multiplier.js';
 import { createPlanner, distanceField } from './demo.js';
 import { createShareClip } from './share-clip.js';
+import { createToasts } from './toasts.js';
 
 const DIFFICULTY = ['', 'EASY', 'MEDIUM', 'HARD', 'EXPERT'];
 const DAILY_THEMES = ['meadow', 'frost', 'desert', 'volcano', 'space', 'candy', 'sky', 'haunted', 'clockwork'];
@@ -663,30 +664,23 @@ function showDailyResult() {
   if (res.first && streak > 1) toast(`${ICONS.flame} ${streak} DAY STREAK!`);
 }
 
-// Toasts queue up so several unlocks in a row each get their moment.
-let toastTimer = null;
-const toastQueue = [];
-function toast(html, ms = 2200) {
-  if (toastTimer) {
-    toastQueue.push([html, ms]);
-    return;
-  }
-  showToast(html, ms);
-}
-function showToast(html, ms) {
-  const el = $('toast');
-  el.innerHTML = html;
-  el.classList.remove('hidden');
-  el.style.animation = 'none';
-  void el.offsetWidth;
-  el.style.animation = '';
-  toastTimer = setTimeout(() => {
-    el.classList.add('hidden');
-    toastTimer = null;
-    const next = toastQueue.shift();
-    if (next) setTimeout(() => showToast(...next), 150);
-  }, ms);
-}
+const toast = createToasts({
+  show(html, isUpdate) {
+    const el = $('toast');
+    el.innerHTML = html;
+    el.classList.remove('hidden');
+    if (isUpdate) return; // already on screen: change the words, don't pop in again
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+  },
+  hide() {
+    $('toast').classList.add('hidden');
+  },
+});
+// Why a locked course, hole or shop item can't be opened yet. All of them share
+// one message, so repeated taps update it instead of queueing more.
+const lockedToast = (html, ms) => toast(html, ms, 'locked');
 
 // ---------------------------------------------------------------------------
 // Awards
@@ -1475,7 +1469,7 @@ $('course-list').addEventListener('click', (e) => {
   const c = COURSES[Number(card.dataset.ci)];
   if (!isUnlocked(c)) {
     sfx.wall(1);
-    toast(`NEED ${c.unlock - totalStars()} MORE ${ICONS.star}<br>3 STARS = UNDER PAR`);
+    lockedToast(`NEED ${c.unlock - totalStars()} MORE ${ICONS.star}<br>3 STARS = UNDER PAR`);
     return;
   }
   sfx.click();
@@ -1576,7 +1570,7 @@ $('hole-grid').addEventListener('click', (e) => {
   const c = COURSES[game.courseIndex];
   if (!holeOpen(c, i)) {
     sfx.wall(1);
-    toast(`FINISH HOLE ${c.firstHole + i - 1} FIRST`);
+    lockedToast(`FINISH HOLE ${c.firstHole + i - 1} FIRST`);
     return;
   }
   sfx.click();
@@ -1697,7 +1691,7 @@ $('shop-grid').addEventListener('click', async (e) => {
       toast(`UNLOCKED ${c.name}!`);
     } else {
       sfx.wall(1);
-      toast(`NEED ${c.price - progress.data.coins} MORE ${ICONS.coin}`);
+      lockedToast(`NEED ${c.price - progress.data.coins} MORE ${ICONS.coin}`);
     }
     setClubColors(clubMesh, progress.club());
     renderShop();
@@ -1711,13 +1705,13 @@ $('shop-grid').addEventListener('click', async (e) => {
     sfx.click();
   } else if (it.award) {
     sfx.wall(1);
-    toast(`${ICONS.trophy} EARN IT: ${awardById(it.award).desc}`, 2600);
+    lockedToast(`${ICONS.trophy} EARN IT: ${awardById(it.award).desc}`, 2600);
   } else if (progress.buyItem(cat, id)) {
     sfx.fanfare(true);
     toast(`UNLOCKED ${it.name}!`);
   } else {
     sfx.wall(1);
-    toast(`NEED ${it.price - progress.data.coins} MORE ${ICONS.coin}`);
+    lockedToast(`NEED ${it.price - progress.data.coins} MORE ${ICONS.coin}`);
   }
   setBallSkin(ballMesh, progress.equipped());
   game.view?.setFlag(progress.equippedItem('flags'));
