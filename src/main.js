@@ -65,9 +65,10 @@ progress.onChange((d) => native.backup(JSON.stringify(d)));
 const analytics = createAnalytics({
   isNative: native.isNative,
   release: import.meta.env?.VITE_RELEASE === '1',
-  enabled: () => progress.data.shareStats,
+  choice: () => progress.data.statsChoice,
 });
 analytics.start();
+analytics.onChange(() => maybeAskStats());
 progress.onCoins(({ delta, source, item }) => {
   if (delta > 0) analytics.track('earn_virtual_currency', { virtual_currency_name: 'coins', value: delta, source });
   else analytics.track('spend_virtual_currency', { virtual_currency_name: 'coins', value: -delta, item_name: item });
@@ -1210,6 +1211,7 @@ function showTitle() {
     }, 600);
   }
   if (!keepDemo) showTitleScene();
+  maybeAskStats();
 }
 
 // Behind the menus a demo golfer plays random holes from every course.
@@ -1736,7 +1738,7 @@ function setPaused(p) {
   $('btn-reminders').classList.toggle('hidden', !native.canRemind);
   $('btn-reminders').textContent = `REMINDERS: ${progress.data.reminders.enabled ? 'ON' : 'OFF'}`;
   $('btn-stats').classList.toggle('hidden', !analytics.available);
-  $('btn-stats').textContent = `SHARE STATS: ${progress.data.shareStats ? 'ON' : 'OFF'}`;
+  $('btn-stats').textContent = `SHARE STATS: ${analytics.canSend ? 'ON' : 'OFF'}`;
   if (p) cancelAim();
 }
 
@@ -1966,13 +1968,34 @@ bind('btn-sound', () => {
   $('btn-sound').textContent = `SOUND: ${sfx.enabled ? 'ON' : 'OFF'}`;
   analytics.track('settings_change', { setting: 'sound', value: sfx.enabled ? 'on' : 'off' });
 });
-bind('btn-stats', async () => {
-  const on = !progress.data.shareStats;
+// The player's Share stats answer, from the pause menu or the question.
+async function setStatsChoice(on) {
   if (!on) analytics.track('settings_change', { setting: 'share_stats', value: 'off' });
-  progress.setShareStats(on);
-  await analytics.setEnabled(on);
+  progress.setStatsChoice(on);
+  await analytics.refresh();
   if (on) analytics.track('settings_change', { setting: 'share_stats', value: 'on' });
-  $('btn-stats').textContent = `SHARE STATS: ${on ? 'ON' : 'OFF'}`;
+  $('btn-stats').textContent = `SHARE STATS: ${analytics.canSend ? 'ON' : 'OFF'}`;
+}
+bind('btn-stats', () => setStatsChoice(!analytics.canSend));
+
+// Asked once, on the title screen, where an answer is needed (see
+// src/analytics.js). Closing it with Back leaves stats off and asks again next
+// time the game starts.
+let statsDismissed = false;
+function maybeAskStats() {
+  if (statsDismissed || game.state !== 'title' || !analytics.needsChoice) return;
+  $('screen-stats').classList.remove('hidden');
+}
+function closeStatsQuestion() {
+  $('screen-stats').classList.add('hidden');
+}
+bind('btn-stats-yes', () => {
+  closeStatsQuestion();
+  setStatsChoice(true);
+});
+bind('btn-stats-no', () => {
+  closeStatsQuestion();
+  setStatsChoice(false);
 });
 bind('btn-ghost', () => {
   ghosts.setEnabled(!ghosts.enabled);
@@ -2200,7 +2223,10 @@ frame();
 
 // Android: hardware back button and app backgrounding.
 native.onBack(() => {
-  if (!$('screen-holes').classList.contains('hidden')) {
+  if (!$('screen-stats').classList.contains('hidden')) {
+    statsDismissed = true;
+    closeStatsQuestion();
+  } else if (!$('screen-holes').classList.contains('hidden')) {
     $('btn-holes-close').click();
   } else if (['screen-shop', 'screen-daily', 'screen-courses', 'screen-awards'].some((id) => !$(id).classList.contains('hidden'))) {
     showTitle();

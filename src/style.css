@@ -537,8 +537,10 @@ button {
 .panel-head.shop { --head: #e07a2e; }
 .panel-head.cup { --head: #1c95a1; }
 .panel-head.report { --head: #c8463c; }
+.panel-head.stats { --head: #3a78dc; }
 .panel-head.pause,
 .panel-head.report,
+.panel-head.stats,
 .panel-head.daily {
   justify-content: center;
   margin: -20px -20px 16px;
@@ -1396,4 +1398,24 @@ tr.total td {
 }
 #report-list .btn {
   font-size: 25px;
+}
+
+/* ---------- Share stats question ---------- */
+.stats-text {
+  margin: 0 0 16px;
+  font-size: 21px;
+  line-height: 1.15;
+  text-align: center;
+}
+#screen-stats .btn.yes {
+  --btn-face: #3fae55;
+  --btn-bevel: #2a7d3b;
+  --btn-shine: #8be39a;
+  --btn-label: #fff;
+}
+#screen-stats .btn.no {
+  --btn-face: #d9483e;
+  --btn-bevel: #9c2f28;
+  --btn-shine: #f39a92;
+  --btn-label: #fff;
 }

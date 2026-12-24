@@ -84,7 +84,9 @@ function fresh() {
     streakSaved: null, // date key of the last missed day an ad rescued
     adsRemoved: false,
     reminders: { asked: false, enabled: false },
-    shareStats: true, // "Share anonymous stats" (Android analytics and crash reports)
+    // "Share stats" answer for Android statistics, crash reports and map
+    // ratings: true, false, or null (not asked; on outside the EEA/UK/CH).
+    statsChoice: null,
   };
 }
 
@@ -102,6 +104,10 @@ export function loadSave(saved) {
     data.legacyRounds = { ...saved.rounds, ...saved.legacyRounds };
     data.rounds = {};
   }
+  // The old Share stats switch was on by default, so only an explicit "off"
+  // counts as the player's answer.
+  if (saved.statsChoice === undefined && saved.shareStats === false) data.statsChoice = false;
+  delete data.shareStats;
   data.v = SAVE_VERSION;
   return data;
 }
@@ -391,8 +397,8 @@ export function createProgress(storage) {
     },
 
     // ---- settings
-    setShareStats(on) {
-      data.shareStats = !!on;
+    setStatsChoice(on) {
+      data.statsChoice = !!on;
       persist();
     },
     setReminders(enabled) {

@@ -2,19 +2,20 @@
 // (Crashlytics), Android only. The web version sends nothing: the site and the
 // privacy policy promise no analytics there.
 //
-// Nothing is collected until consent is known. In the EEA, UK and Switzerland
-// that's the player's answer on Google's consent form (UMP), read from the IAB
-// TCF values it stores; elsewhere consent isn't required. If the consent check
-// itself fails, everything stays denied, and the player's "Share anonymous
-// stats" switch turns it all off. Events never carry names or account ids.
+// The player's own choice decides whether statistics, crash reports and map
+// ratings are sent: the "Share stats" answer (asked once, YES / NO) in the
+// EEA, UK and Switzerland, or wherever the region isn't known; elsewhere it
+// is on until the player turns it off in the pause menu. Google's consent form
+// (UMP, for ads) only sets the advertising consent types. Events never carry
+// names or account ids.
 import { registerPlugin } from '@capacitor/core';
 
 const Plugin = registerPlugin('Analytics');
 
 // Google's IAB TCF vendor id.
 export const GOOGLE_VENDOR = 755;
-// Events wait this long for the consent check before they're sent anyway
-// (consent then stays denied: Firebase only sends cookieless pings).
+// How long to wait for the consent check to say where the player is. After
+// that the region counts as unknown, and the player is asked like in the EEA.
 export const CONSENT_WAIT_MS = 15_000;
 const MAX_QUEUE = 100;
 
@@ -40,33 +41,44 @@ export function cleanParams(params = {}) {
 // TCF bit strings are '0'/'1' characters, position 1 first.
 const bit = (s, n) => typeof s === 'string' && s[n - 1] === '1';
 
-// Maps the consent check to Firebase consent types.
-// `failed`: the UMP check errored (e.g. no GDPR message published in AdMob).
+// Reads Google's consent check (UMP) into the player's region and the
+// advertising consent types. `failed`: the check errored (e.g. no GDPR
+// message published in AdMob), so the region is unknown.
+// region: 'gdpr' (EEA, UK, CH), 'other', or 'unknown'.
 export function consentFrom({ failed = false, tcf = null } = {}) {
-  const none = { analytics: false, adStorage: false, adUserData: false, adPersonalization: false };
-  if (failed) return none;
-  if (!tcf || tcf.gdprApplies !== 1) return { analytics: true, adStorage: true, adUserData: true, adPersonalization: true };
+  const none = { adStorage: false, adUserData: false, adPersonalization: false };
+  if (failed) return { region: 'unknown', ...none };
+  if (!tcf || tcf.gdprApplies !== 1) return { region: 'other', adStorage: true, adUserData: true, adPersonalization: true };
   const p = tcf.purposeConsents;
-  if (!bit(tcf.vendorConsents, GOOGLE_VENDOR) || !bit(p, 1)) return none;
+  if (!bit(tcf.vendorConsents, GOOGLE_VENDOR) || !bit(p, 1)) return { region: 'gdpr', ...none };
   return {
-    // Store info on the device (1) + measure content or understand audiences (8, 9).
-    analytics: bit(p, 8) || bit(p, 9),
+    region: 'gdpr',
     adStorage: true,
     adUserData: bit(p, 7),
     adPersonalization: bit(p, 3) && bit(p, 4),
   };
 }
 
+// Whether the game's own statistics may be sent. `choice` is the player's
+// Share stats answer: true, false, or null (not asked yet).
+export function statsAllowed(choice, region) {
+  if (choice === true || choice === false) return choice;
+  return region === 'other';
+}
+
 export function createAnalytics({
   isNative,
   release = false,
-  enabled = () => true, // the player's switch
+  choice = () => null, // the player's Share stats answer
   plugin = Plugin,
   setTimer = (fn, ms) => setTimeout(fn, ms),
 }) {
   let available = false;
-  let consent = null; // null until the consent check has been applied
+  let ads = null; // from the consent check; null until it has answered
+  let region = 'unknown';
+  let regionKnown = false; // the consent check answered, or we stopped waiting
   const queue = [];
+  const listeners = new Set();
   let errorsLeft = 10; // JS errors reported per session
   let ready = Promise.resolve();
 
@@ -78,26 +90,53 @@ export function createAnalytics({
     }
   }
 
+  const allowed = () => statsAllowed(choice(), region);
+  // Until this is true, events wait: the answer may still turn out to be yes.
+  const decided = () => choice() != null || regionKnown;
+
   function send(name, params) {
     call('logEvent', { name, params });
   }
 
-  function flush() {
-    while (queue.length) send(...queue.shift());
+  // Tells Firebase the current answer, then sends or drops what waited.
+  async function apply() {
+    if (!available) return;
+    const on = allowed();
+    // Until the answer is known, collection stays off (the manifest default).
+    if (on || decided()) await call('setEnabled', { enabled: on });
+    await call('applyConsent', {
+      analytics: on,
+      adStorage: !!ads?.adStorage,
+      adUserData: !!ads?.adUserData,
+      adPersonalization: !!ads?.adPersonalization,
+      crashReports: on,
+    });
+    if (decided()) {
+      const waiting = queue.splice(0);
+      if (on) for (const e of waiting) send(...e);
+    }
+    for (const fn of listeners) fn();
   }
 
   const api = {
     get available() {
       return available;
     },
-    get consent() {
-      return consent;
+    get region() {
+      return region;
     },
-
-    // True when an event sent now is recorded with its details: Firebase is
-    // there, the player agreed (where asked), and the switch is on.
+    // True when an event sent now is recorded: Firebase is there and the
+    // player's answer (or, outside the EEA, the default) allows it.
     get canSend() {
-      return available && enabled() && !!consent?.analytics;
+      return available && allowed();
+    },
+    // The player should be asked YES / NO: no answer yet, and the region is
+    // the EEA/UK/CH or couldn't be found.
+    get needsChoice() {
+      return available && choice() == null && regionKnown && region !== 'other';
+    },
+    onChange(fn) {
+      listeners.add(fn);
     },
 
     async start() {
@@ -106,14 +145,14 @@ export function createAnalytics({
         const s = await call('status');
         available = !!s?.available;
         if (!available) return;
-        await call('setEnabled', { enabled: enabled() });
         api.setUser({ build: release ? 'release' : 'debug' });
+        await apply();
       })();
       await ready;
       setTimer(() => {
-        if (consent) return;
-        consent = consentFrom({ failed: true });
-        flush();
+        if (regionKnown) return;
+        regionKnown = true;
+        apply();
       }, CONSENT_WAIT_MS);
     },
 
@@ -123,24 +162,26 @@ export function createAnalytics({
       if (!available) return;
       const s = failed ? null : await call('status');
       const c = consentFrom({ failed, tcf: s?.tcf });
-      await call('applyConsent', { ...c, crashReports: c.analytics && enabled() });
-      consent = c;
-      flush();
+      // A failed re-check doesn't forget a region found earlier.
+      if (!(failed && regionKnown && region !== 'unknown')) {
+        region = c.region;
+        ads = c;
+      }
+      regionKnown = true;
+      await apply();
     },
 
-    // The "Share anonymous stats" switch.
-    async setEnabled(on) {
-      queue.length = 0;
-      if (!available) return;
-      await call('setEnabled', { enabled: on });
-      if (on && consent) await call('applyConsent', { ...consent, crashReports: consent.analytics });
+    // Call after the player's Share stats answer changes.
+    async refresh() {
+      await ready;
+      await apply();
     },
 
     track(name, params) {
-      if (!available || !enabled() || !validName(name)) return;
+      if (!available || !validName(name)) return;
       const p = cleanParams(params);
-      if (consent) send(name, p);
-      else if (queue.length < MAX_QUEUE) queue.push([name, p]);
+      if (allowed()) send(name, p);
+      else if (!decided() && queue.length < MAX_QUEUE) queue.push([name, p]);
     },
 
     setUser(props) {
@@ -152,7 +193,7 @@ export function createAnalytics({
     },
 
     recordError(err) {
-      if (!available || !enabled() || !consent?.analytics || errorsLeft <= 0) return;
+      if (!available || !allowed() || errorsLeft <= 0) return;
       errorsLeft -= 1;
       const message = String(err?.message ?? err ?? 'Unknown error').slice(0, 300);
       call('recordError', { message, stack: String(err?.stack ?? '') });

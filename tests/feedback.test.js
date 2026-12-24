@@ -64,11 +64,11 @@ const info = { theme: 'sky', par: 3 };
 
 // Players are only asked when the answer would really be sent.
 {
-  let on = true;
+  let on = null;
   const make = (isNative, available = true) =>
     createAnalytics({
       isNative,
-      enabled: () => on,
+      choice: () => on,
       plugin: { status: async () => ({ available }), setEnabled() {}, setUserProperty() {}, applyConsent() {}, logEvent() {} },
       setTimer: () => {},
     });
@@ -76,12 +76,14 @@ const info = { theme: 'sky', par: 3 };
   await a.start();
   assert.ok(!a.canSend, 'not before the consent check');
   await a.applyConsent({ failed: true });
-  assert.ok(!a.canSend, 'not without consent');
-  await a.applyConsent();
-  assert.ok(a.canSend);
+  assert.ok(!a.canSend, 'not where the player must be asked first');
+  on = true;
+  assert.ok(a.canSend, 'after the player says YES');
   on = false;
   assert.ok(!a.canSend, 'not with Share stats off');
-  on = true;
+  on = null;
+  await a.applyConsent();
+  assert.ok(a.canSend, 'outside the EEA without an answer');
   for (const b of [make(false), make(true, false)]) {
     await b.start();
     await b.applyConsent();
