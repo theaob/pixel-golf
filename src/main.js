@@ -15,7 +15,7 @@ import { createFeedback, PROBLEMS } from './feedback.js';
 import { cupCourse, cupNumber, cupPoints, cupTimeLeft } from './cup.js';
 import { createGhosts, createRecorder, createPlayer } from './ghost.js';
 import { createProgress, SKINS, CLUBS, CATALOG, FREE_COINS_AD, SAVE_KEY } from './progress.js';
-import { AWARDS, awardById } from './unlockables.js';
+import { AWARDS, awardById, trailColors } from './unlockables.js';
 import { createAds } from './ads.js';
 import { createAnalytics, starsBucket } from './analytics.js';
 import { createPlayGames, isIncremental } from './playgames.js';
@@ -23,6 +23,7 @@ import { ICONS, stars as starIcons } from './icons.js';
 import { themeFor } from './themes.js';
 import { createMultiSlider } from './multiplier.js';
 import { createPlanner, distanceField } from './demo.js';
+import { createShareClip } from './share-clip.js';
 
 const DIFFICULTY = ['', 'EASY', 'MEDIUM', 'HARD', 'EXPERT'];
 const DAILY_THEMES = ['meadow', 'frost', 'desert', 'volcano', 'space', 'candy', 'sky', 'haunted', 'clockwork'];
@@ -646,6 +647,13 @@ function showDailyResult() {
     `${official} stroke${official === 1 ? '' : 's'} (${resultName(official, level.par).replace('!', '')})` +
     (streak > 1 ? `\n🔥 ${streak}-day streak` : '') +
     `\n${SHARE_URL}`;
+  prepareShare(`daily-${n}-${official}`, {
+    title: `DAILY #${n}`,
+    tag: streak > 1 ? `${streak} DAY STREAK` : '',
+    result: resultName(official, level.par),
+    strokes: `${official} STROKE${official === 1 ? '' : 'S'}`,
+    detail: `PAR ${level.par}`,
+  });
   const r = progress.data.reminders;
   $('btn-remind').classList.toggle('hidden', !native.canRemind || r.enabled);
   if (res.first && r.enabled) native.scheduleReminder(streak);
@@ -866,15 +874,9 @@ function celebrate(fx) {
   }
 }
 
-const RAINBOW = [0xff4f5e, 0xff9f1c, 0xffd166, 0x6cc24a, 0x5ec8ff, 0x8f5bff];
 function spawnTrail(b, co) {
   const trail = gear.item('trails');
-  let colors = trail.colors;
-  if (trail.id === 'match') {
-    const t = gear.ball().trail;
-    colors = t ? [t] : [];
-  }
-  if (trail.rainbow) colors = [RAINBOW[Math.floor(game.time * 12) % RAINBOW.length]];
+  const colors = trailColors(trail, gear.ball(), game.time);
   if (!colors.length) return;
   burst(b.x, heightAt(co, b.x, b.z) + BALL_R * 0.6, b.z, colors, 1, {
     speed: trail.speed ?? 0.15, up: trail.up ?? 0.4, life: trail.life ?? 0.45, gravity: trail.gravity ?? 0,
@@ -1173,6 +1175,13 @@ function showScorecard(final, isBest, cup = null) {
     $('btn-cup-board').classList.toggle('hidden', !playGames.canShowLeaderboard('cup'));
     const vsPar = diff === 0 ? 'even par' : diff > 0 ? `+${diff}` : String(diff);
     game.shareText = `The AoB's Pixel Golf Weekly Cup #${n} ⛳\n${total} strokes over ${LEVELS.length} holes (${vsPar})\n${SHARE_URL}`;
+    prepareShare(`cup-${n}-${total}`, {
+      title: `WEEKLY CUP #${n}`,
+      tag: `${LEVELS.length} HOLES`,
+      result: diff === 0 ? 'EVEN PAR' : `${Math.abs(diff)} ${diff > 0 ? 'OVER' : 'UNDER'} PAR`,
+      strokes: `${total} STROKES`,
+      detail: game.scores.join(' · '),
+    });
   }
   $('btn-card-close').dataset.final = final ? '1' : '';
   hideScreens();
@@ -1840,8 +1849,35 @@ bind('btn-shop', () => {
   $('screen-shop').classList.remove('hidden');
 });
 bind('btn-shop-close', showTitle);
+// The animated card for the result on screen, made while the player reads it.
+const share = { clip: null, name: '', busy: false };
+function prepareShare(name, card) {
+  share.clip?.cancel();
+  share.name = `pixel-golf-${name}.gif`;
+  share.clip = createShareClip({
+    pixel,
+    theme: themeFor(course.theme),
+    gear: {
+      ball: progress.equipped(),
+      club: progress.club(),
+      trail: progress.equippedItem('trails'),
+      flag: progress.equippedItem('flags'),
+      fx: progress.equippedItem('fx'),
+    },
+    card: { ...card, link: SHARE_URL.replace(/^https:\/\/|\/$/g, '') },
+    camAxes: { quaternion: camera.quaternion, back: camBack, up: camUp },
+  });
+}
 async function shareResult() {
-  const r = await native.share(game.shareText);
+  if (share.busy) return;
+  share.busy = true;
+  const { clip, name } = share;
+  const { shareText } = game;
+  if (!clip.done) toast('MAKING YOUR CLIP...', 1200);
+  // Browsers only allow sharing shortly after a tap, so don't wait forever.
+  const bytes = await Promise.race([clip.ready, new Promise((r) => setTimeout(r, native.isNative ? 8000 : 3500, null))]);
+  const r = await native.share(shareText, bytes && { name, bytes });
+  share.busy = false;
   analytics.track('share', { content_type: course.cup ? 'cup_result' : 'daily_result', method: r || 'share' });
   if (r === 'copied') toast('COPIED TO CLIPBOARD');
 }
@@ -2127,6 +2163,8 @@ function frame() {
   update(dt);
   buildRandom();
   pixel.render(scene, camera);
+  // Hurry when the player is already waiting to share.
+  share.clip?.step(share.busy ? 40 : 6);
 }
 
 // Whole screen pixels per logo pixel, near 2.5 CSS pixels (less on narrow phones).

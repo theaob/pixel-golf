@@ -354,6 +354,15 @@ export class CourseView {
       const ci = (a) => [c + 0.5 + Math.cos(a) * HOLE_R, y, r + 0.5 + Math.sin(a) * HOLE_R];
       g.quad(ci(a0), sq(a0), sq(a1), ci(a1), color, UP);
     }
+    // The rim is split where the next tile's edge isn't, which can leave
+    // see-through pinholes between them. A strip just below closes them.
+    const under = y - 0.004;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const next = this.tile(c + dc, r + dr);
+      if (!isPlayable(next) || next.type === T.WATER || next.lvl !== tile.lvl) continue;
+      const strip = (u, v) => [c + 0.5 + dc * u - dr * v, under, r + 0.5 + dr * u + dc * v];
+      g.quad(strip(0.46, -0.5), strip(0.54, -0.5), strip(0.54, 0.5), strip(0.46, 0.5), color, UP);
+    }
   }
 
   buildWalls() {

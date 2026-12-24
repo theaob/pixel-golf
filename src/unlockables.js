@@ -97,3 +97,11 @@ export const AWARDS = [
 ];
 
 export const awardById = (id) => AWARDS.find((a) => a.id === id);
+
+const RAINBOW = [0xff4f5e, 0xff9f1c, 0xffd166, 0x6cc24a, 0x5ec8ff, 0x8f5bff];
+// Colours a trail puffs out at time `t`; none for a plain ball.
+export function trailColors(trail, ball, t) {
+  if (trail.id === 'match') return ball.trail ? [ball.trail] : [];
+  if (trail.rainbow) return [RAINBOW[Math.floor(t * 12) % RAINBOW.length]];
+  return trail.colors;
+}
