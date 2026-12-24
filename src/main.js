@@ -1826,6 +1826,8 @@ for (const tab of document.querySelectorAll('.shop-tab')) {
 bind('btn-awards', () => {
   checkAwards();
   renderAwards();
+  // Opens the Play Games achievements list (Android, once ids are set).
+  $('btn-play-games').classList.toggle('hidden', !(playGames.available && playGames.hasAchievements));
   hideScreens();
   $('screen-awards').classList.remove('hidden');
 });
