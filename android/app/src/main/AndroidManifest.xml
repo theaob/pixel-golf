@@ -37,13 +37,15 @@
             android:name="com.google.android.gms.games.APP_ID"
             android:value="@string/game_services_project_id" />
 
-        <!-- Firebase consent defaults: nothing is stored or used for ads until
-             the game applies the player's consent (AnalyticsPlugin.applyConsent).
-             Crash reports also start off and are switched on with consent. -->
+        <!-- Firebase starts off: nothing is collected until the game knows the
+             player's Share stats answer (or that none is needed), and nothing is
+             stored or used for ads until it applies Google's consent answer
+             (AnalyticsPlugin.setEnabled / applyConsent). Crash reports too. -->
         <meta-data android:name="google_analytics_default_allow_analytics_storage" android:value="false" />
         <meta-data android:name="google_analytics_default_allow_ad_storage" android:value="false" />
         <meta-data android:name="google_analytics_default_allow_ad_user_data" android:value="false" />
         <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
         <meta-data android:name="firebase_crashlytics_collection_enabled" android:value="false" />
 
         <provider

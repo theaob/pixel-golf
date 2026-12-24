@@ -15,55 +15,42 @@ Without `google-services.json` the app builds and runs exactly as before; every 
 3. In GitHub → repository **Settings → Secrets and variables → Actions**, add a secret named **`GOOGLE_SERVICES_JSON`** and paste the whole file as its value. CI writes it to `android/app/` before building the debug APK and release AAB (it is git-ignored, so it never lands in the repo).
 4. Firebase → **Analytics → Data settings**: set event data retention to **14 months** and turn **off** Google signals (the privacy policy says so).
 5. Optional: Project settings → Integrations → link **AdMob** (ad revenue per player) and **Google Play**.
-6. Publish the GDPR message in **AdMob → Privacy & messaging**. Until it is published, the consent check fails with "Publisher misconfiguration", and the app keeps statistics in denied mode for everyone (anonymous counts only, no per-player retention, no crash reports).
+6. Publish the GDPR message in **AdMob → Privacy & messaging**. It's for ads; statistics follow the player's own Share stats answer. Until it is published, the consent check fails with "Publisher misconfiguration", the game can't tell where the player is, and it asks **every** player the Share stats question (stats stay off until they say YES). You don't need "Add purposes for your own use" or any consent mode setting in AdMob.
 7. Update the Play data safety form as described in [`store/README.md`](../store/README.md).
 
 ## Consent
 
-The Android manifest starts Firebase with every consent type denied and Crashlytics off. After Google's consent check (UMP) in `src/ads.js`, `analytics.applyConsent` sets:
+Two separate answers:
 
-| Situation | Analytics storage | Ad storage / user data / personalisation | Crash reports |
-| --- | --- | --- | --- |
-| Consent not required (outside EEA, UK, CH) | granted | granted | on |
-| EEA/UK/CH, from the TCF answer (Google vendor 755 plus purposes) | purpose 1 and 8 or 9 | 1 / 1+7 / 1+3+4 | follows analytics |
-| Consent check failed, or no answer within 15 s | denied | denied | off |
+- **Share stats** (the game's own question) decides statistics, crash reports and random map ratings: Firebase collection on/off, `analytics_storage` and Crashlytics. Saved as `statsChoice` (true, false, or null = not asked).
+- **Google's consent form** (UMP, AdMob) decides only the advertising consent types (`ad_storage`, `ad_user_data`, `ad_personalization`), and tells the game whether the player is in the EEA, UK or Switzerland (`IABTCF_gdprApplies`).
 
-A failed check is repeated each time the player returns to the title screen. The privacy options form (pause menu) re-applies consent. **Pause menu → Share stats** turns all collection off (`setAnalyticsCollectionEnabled(false)`, Crashlytics off). Events before consent is known are queued (up to 100) and then sent.
+The manifest starts Firebase with collection off, every consent type denied and Crashlytics off. Then:
 
-## Events
+| Situation | Statistics, crash reports, map ratings |
+| --- | --- |
+| Player said YES (question or pause menu) | on, at once (no need to wait for the consent check) |
+| Player said NO, or turned SHARE STATS off | off |
+| No answer, outside the EEA/UK/CH | on, until they turn it off in the pause menu |
+| No answer, EEA/UK/CH, or region unknown (consent check failed, or no answer from it within 15 s) | off, and the title screen asks once: **SHARE STATS?** with equal YES and NO buttons |
 
-| Event | When | Parameters |
-| --- | --- | --- |
-| `level_start` | A hole starts | `level_name` (`front:8`, or `daily`), `course`, `hole`, `mode` (round / single / daily / cup / random), `map_code` (random maps), `par`, `club`, `ball` |
-| `level_end` | Ball drops or is picked up | the above, plus `success`, `strokes`, `to_par`, `stars`, `new_stars`, `seconds`, `penalties`, `mulligan` |
-| `hole_quit` | Quit or restart before the ball drops | hole params, `how` (quit / restart / new_map), `strokes`, `seconds` |
-| `round_complete` | Full course finished | `course`, `strokes`, `to_par`, `new_best` |
-| `course_unlocked` | A course opens | `course`, `stars` |
-| `daily_hole_complete` | First daily finish of the day | `daily`, `strokes`, `par`, `to_par`, `streak` |
-| `streak_lost` / `streak_saved` | A 2+ day streak can no longer be kept / is saved by an ad | `streak` |
-| `daily_gift_claimed` | Gift on opening the game | `days_in_row`, `coins` |
-| `earn_virtual_currency` | Coins earned | `value`, `source` (hole, daily, cup, gift, award, ad_x2, ad_x3, free_coins_ad) |
-| `spend_virtual_currency` | Item bought | `value`, `item_name` (`clubs:pro`, `balls:lava`...) |
-| `unlock_achievement` | Award earned | `achievement_id` |
-| `ad_reward` | Rewarded ad tapped | `placement` (hole_multiplier, daily_multiplier, mulligan, try_club, save_streak, free_coins), `result` (earned / closed / no_ad), `error` |
-| `map_rated` | Random map given stars | `map_code`, `rating` (1–5), `theme`, `par`, `strokes`, `outcome` (holed / picked_up) |
-| `map_reported` | Problem picked on a random map | `map_code`, `problem` (impossible / stuck / par / looks / other), `theme`, `par`, `strokes`, `outcome` (also `playing`) |
-| `share` | Daily or cup result shared | `content_type`, `method` |
-| `settings_change` | Sound, reminders or Share stats toggled | `setting`, `value` |
+Back closes the question without an answer; stats stay off and it's asked again next launch. Events are queued (up to 100) until the answer is known, then sent if the answer allows it, otherwise dropped. A failed consent check is repeated each time the player returns to the title screen, and the privacy options form re-applies the ad consent types.
 
-User properties: `build` (debug / release, so test devices can be filtered out), `total_stars` (range), `courses_open`, `club`, `ball`, `reminders`, `play_games` (yes / no only).
+Ad consent types, in the EEA/UK/CH: all denied unless Google (TCF vendor 755) and purpose 1 are consented; then `ad_storage` granted, `ad_user_data` = purpose 7, `ad_personalization` = purposes 3 and 4. Elsewhere all granted. Consent check failed: all denied.
+
+Saves from before this change: the old switch was on by default, so only an explicit OFF carries over as NO; everyone else counts as not asked.
 
 In Firebase, register the parameters you want in reports as **custom dimensions/metrics** (Analytics → Custom definitions), e.g. `course`, `level_name`, `mode`, `placement`, `source` as dimensions and `strokes`, `seconds`, `to_par` as metrics.
 
 ## Random map feedback
 
-After a random map, players can give it 1–5 stars or report a problem; the pause menu has the report too, for maps that can't be finished. The game only asks when the answer would really be recorded: on Android, with Firebase set up, consent given where it's needed, and Share stats on.
+After a random map, players can give it 1–5 stars or report a problem; the pause menu has the report too, for maps that can't be finished. The game only asks when the answer would really be recorded: on Android, with Firebase set up, and Share stats on (see Consent above).
 
 If the stars don't show after a random map on Android:
 
 1. **Pause menu has no SHARE STATS button:** the build has no Firebase (`GOOGLE_SERVICES_JSON` secret).
 2. **SHARE STATS is OFF:** turn it on.
-3. **It's ON:** the consent check failed or was declined. Publish the message in AdMob → Privacy & messaging for this app (needed even for players outside the EEA, because without one the check itself fails), then reopen the game. If it was declined, change it under Pause menu → Privacy options.
+3. **It's ON but no stars:** the build is older than the Share stats question, or the map wasn't a random one.
 
 To read the answers, first register these in Google Analytics → **Admin → Custom definitions** (they only collect from then on, so do it before release):
 
