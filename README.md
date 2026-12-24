@@ -53,7 +53,7 @@ The Pro Shop sells five kinds of items: **balls** (including patterned ones), **
 - **Daily gift:** coins for opening the game each day, growing for consecutive days.
 - **Stars:** every hole awards 1–3 stars (finish / par / under par). Each course has 12 holes and 36 stars to collect, and new stars pay a bonus.
 - **Ball shop:** spend coins on ball skins with coloured trails.
-- **Share:** a spoiler-free result for the daily hole (system share sheet on Android, clipboard on desktop).
+- **Share:** a daily hole or Weekly Cup result goes out as a short looping GIF plus text (system share sheet on phones; desktop browsers without one copy the text). The GIF (`src/share-clip.js`) is rendered by the game itself while the result is on screen: the logo, a putt off the tee in that day's theme with the player's own ball, club, trail and flag, and the score. The putt is played on a made-up hole, so it spoils nothing.
 - **Reminders (Android):** opt-in local notification the next day, at about the time you played, mentioning your streak. Toggle it in the pause menu.
 
 **Game statistics (Android):** anonymous events and crash reports through Firebase Analytics and Crashlytics, following the consent form, with a Share stats switch in the pause menu. See [docs/analytics.md](docs/analytics.md) for the events and setup. The web version sends nothing.
@@ -145,6 +145,7 @@ Play Console setup (Grow users → Play Games Services → Setup and management 
 | `src/holes-extra.js` | Holes added when every course grew to 12 |
 | `src/native.js` | Android hooks via Capacitor (haptics, back button, app pause, reminders, share, save backup); web fallbacks |
 | `src/daily.js` | Daily hole generator (seeded by date) and connectivity check |
+| `src/share-clip.js` | The animated card for shared results; `share-hole.js` is its little hole and `share-gif.js` writes the GIF |
 | `src/random-map.js` | Experimental random map generator, proven playable by a bot |
 | `src/feedback.js` | Random map ratings and problem reports, sent as game statistics |
 | `src/progress.js` | Coins, stars, streaks, gift, cosmetics, clubs, awards, settings |

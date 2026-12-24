@@ -6,9 +6,26 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { StatusBar } from '@capacitor/status-bar';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Share } from '@capacitor/share';
+import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Preferences } from '@capacitor/preferences';
 
 const REMINDER_ID = 1;
+
+const SHARE_DIR = 'share';
+// Android hands files to other apps by address, so the picture is written to
+// the app's cache first. Only the latest one is kept.
+async function cacheFile({ name, bytes }) {
+  await Filesystem.rmdir({ path: SHARE_DIR, directory: Directory.Cache, recursive: true }).catch(() => {});
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  const { uri } = await Filesystem.writeFile({
+    path: `${SHARE_DIR}/${name}`,
+    data: btoa(bin),
+    directory: Directory.Cache,
+    recursive: true,
+  });
+  return uri;
+}
 
 const isNative = Capacitor.isNativePlatform();
 
@@ -111,15 +128,20 @@ export const native = {
     } catch {}
   },
 
+  // `image` is an optional GIF, { name, bytes }; without it, or where files
+  // can't be shared, the text goes alone.
   // Returns 'shared', 'copied' or 'failed'.
-  async share(text) {
+  async share(text, image = null) {
     try {
       if (isNative) {
-        await Share.share({ text });
+        const uri = image && (await cacheFile(image).catch(() => null));
+        await Share.share(uri ? { text, files: [uri] } : { text });
         return 'shared';
       }
       if (navigator.share) {
-        await navigator.share({ text });
+        const files = image ? [new File([image.bytes], image.name, { type: 'image/gif' })] : [];
+        const withFile = files.length && navigator.canShare?.({ text, files });
+        await navigator.share(withFile ? { text, files } : { text });
         return 'shared';
       }
       await navigator.clipboard.writeText(text);

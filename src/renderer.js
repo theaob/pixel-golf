@@ -27,6 +27,7 @@ const compositeFrag = /* glsl */ `
   uniform float depthThreshold;
   uniform float outlineStrength;
   uniform float highlightStrength;
+  uniform bool capturing;
   varying vec2 vUv;
 
   float viewDepth(vec2 uv) {
@@ -72,6 +73,8 @@ const compositeFrag = /* glsl */ `
     }
 
     gl_FragColor = vec4(c, 1.0);
+    // Three only converts to sRGB for the screen, not for render targets.
+    if (capturing) gl_FragColor = sRGBTransferOETF(gl_FragColor);
     #include <colorspace_fragment>
   }
 `;
@@ -107,6 +110,7 @@ export class PixelRenderer {
         depthThreshold: { value: 0.12 },
         outlineStrength: { value: 1.0 },
         highlightStrength: { value: 0.55 },
+        capturing: { value: false },
       },
       vertexShader: compositeVert,
       fragmentShader: compositeFrag,
@@ -129,23 +133,55 @@ export class PixelRenderer {
   }
 
   makeTargets() {
-    this.colorTarget?.dispose();
-    this.normalTarget?.dispose();
+    this.targets?.dispose();
+    this.targets = this.createTargets(this.width, this.height);
+  }
+
+  createTargets(width, height) {
     const opts = {
       minFilter: THREE.NearestFilter,
       magFilter: THREE.NearestFilter,
       generateMipmaps: false,
     };
-    const depthTexture = new THREE.DepthTexture(this.width, this.height);
+    const depthTexture = new THREE.DepthTexture(width, height);
     depthTexture.minFilter = THREE.NearestFilter;
     depthTexture.magFilter = THREE.NearestFilter;
-    this.colorTarget = new THREE.WebGLRenderTarget(this.width, this.height, { ...opts, depthTexture });
-    this.normalTarget = new THREE.WebGLRenderTarget(this.width, this.height, opts);
-    const u = this.compositeMaterial.uniforms;
-    u.tColor.value = this.colorTarget.texture;
-    u.tDepth.value = depthTexture;
-    u.tNormal.value = this.normalTarget.texture;
-    u.texel.value.set(1 / this.width, 1 / this.height);
+    const color = new THREE.WebGLRenderTarget(width, height, { ...opts, depthTexture });
+    const normal = new THREE.WebGLRenderTarget(width, height, opts);
+    return {
+      width,
+      height,
+      color,
+      normal,
+      dispose() {
+        color.dispose();
+        normal.dispose();
+      },
+    };
+  }
+
+  // Renders other scenes off screen, in the same style as the game.
+  // read() returns the picture as RGBA bytes, top row first.
+  createCapture(width, height, clearColor) {
+    const targets = this.createTargets(width, height);
+    const out = new THREE.WebGLRenderTarget(width, height, { depthBuffer: false });
+    const clear = new THREE.Color(clearColor);
+    const buf = new Uint8Array(width * height * 4);
+    return {
+      read: (scene, camera) => {
+        this.draw(scene, camera, targets, clear, out);
+        this.renderer.readRenderTargetPixels(out, 0, 0, width, height, buf);
+        this.renderer.setRenderTarget(null);
+        const img = new Uint8Array(buf.length);
+        const row = width * 4;
+        for (let y = 0; y < height; y++) img.set(buf.subarray(y * row, (y + 1) * row), (height - 1 - y) * row);
+        return img;
+      },
+      dispose() {
+        targets.dispose();
+        out.dispose();
+      },
+    };
   }
 
   // Pick an integer upscale factor so the short side lands near TARGET_SHORT_SIDE.
@@ -175,23 +211,33 @@ export class PixelRenderer {
   }
 
   render(scene, camera) {
+    this.draw(scene, camera, this.targets, this.clearColor, null);
+  }
+
+  // `out` is a render target, or null for the screen.
+  draw(scene, camera, targets, clearColor, out) {
     const r = this.renderer;
     const u = this.compositeMaterial.uniforms;
+    u.tColor.value = targets.color.texture;
+    u.tDepth.value = targets.color.depthTexture;
+    u.tNormal.value = targets.normal.texture;
+    u.texel.value.set(1 / targets.width, 1 / targets.height);
+    u.capturing.value = !!out;
     u.cameraNear.value = camera.near;
     u.cameraFar.value = camera.far;
 
     r.shadowMap.needsUpdate = true;
-    r.setClearColor(this.clearColor, 1);
-    r.setRenderTarget(this.colorTarget);
+    r.setClearColor(clearColor, 1);
+    r.setRenderTarget(targets.color);
     r.render(scene, camera);
 
     scene.overrideMaterial = this.normalMaterial;
     r.setClearColor(0x8080ff, 1);
-    r.setRenderTarget(this.normalTarget);
+    r.setRenderTarget(targets.normal);
     r.render(scene, camera);
     scene.overrideMaterial = null;
 
-    r.setRenderTarget(null);
+    r.setRenderTarget(out);
     r.render(this.quadScene, this.quadCamera);
   }
 }

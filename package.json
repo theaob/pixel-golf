@@ -7,19 +7,21 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "test": "node tests/levels.test.js && node tests/progress.test.js && node tests/ads.test.js && node tests/aim.test.js && node tests/cup.test.js && node tests/holes.test.js && node tests/daily.test.js 45 && node tests/playgames.test.js && node tests/analytics.test.js && node tests/slowmo.test.js && node tests/demo.test.js && node tests/multiplier.test.js && node tests/ghost.test.js && node tests/cup-week.test.js && node tests/random-map.test.js && node tests/feedback.test.js"
+    "test": "node tests/levels.test.js && node tests/progress.test.js && node tests/ads.test.js && node tests/aim.test.js && node tests/cup.test.js && node tests/holes.test.js && node tests/daily.test.js 45 && node tests/playgames.test.js && node tests/analytics.test.js && node tests/slowmo.test.js && node tests/demo.test.js && node tests/multiplier.test.js && node tests/ghost.test.js && node tests/cup-week.test.js && node tests/random-map.test.js && node tests/feedback.test.js && node tests/share.test.js"
   },
   "dependencies": {
     "@capacitor-community/admob": "8.4.2",
     "@capacitor/android": "8.6.2",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.2",
+    "@capacitor/filesystem": "8.1.7",
     "@capacitor/haptics": "8.0.2",
     "@capacitor/local-notifications": "8.3.1",
     "@capacitor/preferences": "8.0.1",
     "@capacitor/share": "8.0.3",
     "@capacitor/status-bar": "8.0.4",
     "@fontsource/jersey-10": "5.3.1",
+    "gifenc": "1.0.3",
     "three": "0.187.0"
   },
   "devDependencies": {
