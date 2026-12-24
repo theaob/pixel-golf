@@ -19,8 +19,13 @@ export function leaderboardScores(stats, cfg = config) {
     .map(([key, id]) => ({ id, score: Math.floor(stats[key]) }));
 }
 
-export function createPlayGames({ isNative, plugin = Plugin, cfg = config }) {
+// onSignIn runs (and is awaited) each time a player becomes signed in, so
+// progress and scores made before sign-in reach Play Games before any
+// Play Games screen opens.
+export function createPlayGames({ isNative, plugin = Plugin, cfg = config, onSignIn = null }) {
   let player = null; // { playerId, displayName } once signed in
+  let lastError = null; // why the last sign-in failed, e.g. 'code 10'
+
   const unlocked = new Set();
   const stepsSent = new Map();
 
@@ -40,6 +45,9 @@ export function createPlayGames({ isNative, plugin = Plugin, cfg = config }) {
     get player() {
       return player;
     },
+    get lastError() {
+      return lastError;
+    },
     hasAchievements: Object.values(cfg.achievements || {}).some(Boolean),
     hasLeaderboards: Object.values(cfg.leaderboards || {}).some(Boolean),
 
@@ -47,7 +55,16 @@ export function createPlayGames({ isNative, plugin = Plugin, cfg = config }) {
     async connect(interactive = false) {
       if (!isNative) return false;
       const res = await call(interactive ? 'signIn' : 'isAuthenticated');
+      const was = player;
       player = res?.authenticated ? { playerId: res.playerId, displayName: res.displayName } : null;
+      lastError = player ? null : res?.errorCode != null ? `code ${res.errorCode}` : res ? 'not signed in' : 'no response';
+      if (player && !was && onSignIn) {
+        try {
+          await onSignIn();
+        } catch {
+          // A failed sync never blocks sign-in.
+        }
+      }
       return !!player;
     },
 
@@ -80,9 +97,11 @@ export function createPlayGames({ isNative, plugin = Plugin, cfg = config }) {
     },
 
     // stats: { stars, bestStreak, cup }, keyed like playgames.json leaderboards.
-    submit(stats) {
+    // Resolves once Play Games has the scores, so a leaderboard opened right
+    // after shows them.
+    async submit(stats) {
       if (!player) return;
-      for (const s of leaderboardScores(stats, cfg)) call('submitScore', s);
+      await Promise.all(leaderboardScores(stats, cfg).map((s) => call('submitScore', s)));
     },
 
     canShowLeaderboard: (key) => isNative && !!cfg.leaderboards?.[key],

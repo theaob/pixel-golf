@@ -8,6 +8,7 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.games.AuthenticationResult;
 import com.google.android.gms.games.PlayGames;
 import com.google.android.gms.games.Player;
@@ -37,6 +38,14 @@ public class PlayGamesPlugin extends Plugin {
             if (!ok) {
                 JSObject res = new JSObject();
                 res.put("authenticated", false);
+                // Why sign-in failed, so the game can show it. A misconfigured
+                // Play Console (SHA-1 not registered, tester missing) fails
+                // silently with no sign-in prompt.
+                Exception e = t.getException();
+                if (e instanceof ApiException) {
+                    res.put("errorCode", ((ApiException) e).getStatusCode());
+                }
+                if (e != null && e.getMessage() != null) res.put("error", e.getMessage());
                 call.resolve(res);
                 return;
             }
@@ -94,8 +103,10 @@ public class PlayGamesPlugin extends Plugin {
             return;
         }
         // Leaderboards keep each player's best, so resubmitting is harmless.
-        PlayGames.getLeaderboardsClient(getActivity()).submitScore(id, score);
-        call.resolve();
+        // Resolve once Play Games has it, so a leaderboard opened next shows it.
+        PlayGames.getLeaderboardsClient(getActivity()).submitScoreImmediate(id, score)
+            .addOnSuccessListener(r -> call.resolve())
+            .addOnFailureListener(e -> call.reject(e.getMessage()));
     }
 
     @PluginMethod

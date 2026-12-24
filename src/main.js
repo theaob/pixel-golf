@@ -710,7 +710,7 @@ function checkAwards() {
 // ---------------------------------------------------------------------------
 // Google Play Games (Android): mirror awards to achievements, post scores.
 
-const playGames = createPlayGames({ isNative: native.isNative });
+const playGames = createPlayGames({ isNative: native.isNative, onSignIn: () => syncPlayGames() });
 
 function syncPlayGames() {
   if (!playGames.signedIn) return;
@@ -721,9 +721,10 @@ function syncPlayGames() {
       return { award: a.id, done: progress.hasAward(a.id), steps: isIncremental(a) ? Math.min(v, goal) : null };
     }),
   );
+  // Only this week's cup counts: cupBest is null once the week has turned.
   const cup = cupCourse(cupNumber());
   const cupTotal = progress.cupBest(cup.cup.number);
-  playGames.submit({
+  return playGames.submit({
     stars: totalStars(),
     bestStreak: progress.bestStreak(),
     cup: cupTotal == null ? null : cupPoints(cupTotal, cup.par),
@@ -1830,7 +1831,7 @@ bind('btn-awards', () => {
 });
 bind('btn-awards-close', showTitle);
 bind('btn-play-games', async () => {
-  if (!(await playGames.showAchievements())) toast('PLAY GAMES UNAVAILABLE');
+  if (!(await playGames.showAchievements())) toast(playGames.lastError ? `PLAY GAMES: ${playGames.lastError.toUpperCase()}` : 'PLAY GAMES UNAVAILABLE');
   else syncPlayGames();
 });
 bind('btn-shop', () => {
@@ -1847,7 +1848,7 @@ async function shareResult() {
 bind('btn-share', shareResult);
 bind('btn-cup-share', shareResult);
 bind('btn-cup-board', async () => {
-  if (!(await playGames.showLeaderboard('cup'))) toast('PLAY GAMES UNAVAILABLE');
+  if (!(await playGames.showLeaderboard('cup'))) toast(playGames.lastError ? `PLAY GAMES: ${playGames.lastError.toUpperCase()}` : 'PLAY GAMES UNAVAILABLE');
   else syncPlayGames();
 });
 bind('btn-remind', async () => {
@@ -2194,10 +2195,8 @@ if (native.isNative && !storage.getItem(SAVE_KEY)) {
 if (playGames.available) {
   setTimeout(
     () =>
-      playGames.connect().then(() => {
-        syncPlayGames();
-        syncUserProps();
-      }),
+      // connect() syncs earned awards and scores on sign-in (onSignIn).
+      playGames.connect().then(syncUserProps),
     1500,
   );
 }

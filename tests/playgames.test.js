@@ -76,6 +76,32 @@ assert.deepEqual(calls, [
 // A failing plugin never throws into the game.
 const broken = createPlayGames({ isNative: true, plugin: { isAuthenticated: async () => { throw new Error('x'); } }, cfg });
 assert.equal(await broken.connect(), false);
+assert.equal(broken.lastError, 'no response');
+
+// A failed sign-in keeps its status code for the toast.
+const refused = createPlayGames({ isNative: true, plugin: { signIn: async () => ({ authenticated: false, errorCode: 10 }) }, cfg });
+assert.equal(await refused.connect(true), false);
+assert.equal(refused.lastError, 'code 10');
+assert.equal(pg.lastError, null);
+
+// Signing in from a button sends scores before the leaderboard opens, once.
+const order = [];
+const late = createPlayGames({
+  isNative: true,
+  cfg,
+  plugin: {
+    signIn: async () => ({ authenticated: true }),
+    submitScore: async (a) => {
+      await new Promise((r) => setTimeout(r, 5));
+      order.push(['score', a.id, a.score]);
+    },
+    showLeaderboard: async (a) => order.push(['show', a.id]),
+  },
+  onSignIn: () => late.submit({ stars: 9 }),
+});
+assert.equal(await late.showLeaderboard('stars'), true);
+assert.equal(await late.showLeaderboard('stars'), true);
+assert.deepEqual(order, [['score', 'CgkI_stars', 9], ['show', 'CgkI_stars'], ['show', 'CgkI_stars']]);
 
 // On the web it stays off.
 const web = createPlayGames({ isNative: false, plugin, cfg });

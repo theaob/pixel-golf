@@ -139,7 +139,9 @@ jobs:
             | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
           aab=$(keytool -printcert -jarfile android/app/build/outputs/bundle/release/app-release.aab \
             | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
-          echo "::notice title=Signing certificate::debug APK $apk | release AAB $aab"
+          sha1=$(keytool -printcert -jarfile android/app/build/outputs/bundle/release/app-release.aab \
+            | grep -m1 'SHA1:' | awk '{print $2}')
+          echo "::notice title=Signing certificate::debug APK $apk | release AAB $aab | upload key SHA-1 $sha1"
           [ -n "$apk" ] && [ "$apk" = "$aab" ] || { echo "::error::debug APK and release AAB are signed with different keys"; exit 1; }
 
       - name: Remove signing key
