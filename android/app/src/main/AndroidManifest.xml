@@ -27,7 +27,7 @@
 
         </activity>
 
-        <!-- AdMob app id: set per build type in app/build.gradle (TEST id for debug). -->
+        <!-- AdMob app id: set in app/build.gradle from admob.json. -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="@string/admob_app_id" />

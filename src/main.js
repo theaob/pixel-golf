@@ -1184,6 +1184,7 @@ function showScorecard(final, isBest, cup = null) {
 }
 
 function showTitle() {
+  ads.recheckConsent().then(refreshAdButtons);
   randomMaps.wanted = false;
   const keepDemo = game.state === 'title' && game.demo;
   game.state = 'title';

@@ -117,6 +117,34 @@ export function createAds({
     return state.loading[kind];
   }
 
+  // The consent (UMP) check, with Google's form where an answer is needed.
+  async function checkConsent() {
+    let info = null;
+    try {
+      info = await admob.requestConsentInfo();
+      if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) {
+        info = await admob.showConsentForm();
+      }
+    } catch (e) {
+      info = null;
+      // The consent check failed, not the ads themselves. Before, this
+      // blocked every ad with "CODE Publisher misconfiguration". Fall back
+      // to non-personalized ads instead of none.
+      log('consent check failed, using non-personalized ads', e?.message ?? e);
+      state.canRequest = true;
+    }
+    state.npa = !info;
+    onConsent({ failed: !info });
+    if (info) {
+      state.canRequest = info.canRequestAds ?? info.status !== AdmobConsentStatus.REQUIRED;
+      state.privacyRequired = info.privacyOptionsRequirementStatus === 'REQUIRED';
+      if (!state.canRequest) {
+        state.startError = 'consent';
+        log('consent does not allow ad requests', info.status);
+      }
+    }
+  }
+
   // AdMob start-up and the consent (UMP) check. Retried on the next ad request
   // if it failed, e.g. because the phone was offline at launch.
   async function start() {
@@ -127,29 +155,7 @@ export function createAds({
         admob.addListener(RewardAdPluginEvents.Dismissed, () => preload('rewarded'));
         state.initialized = true;
       }
-      let info = null;
-      try {
-        info = await admob.requestConsentInfo();
-        if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) {
-          info = await admob.showConsentForm();
-        }
-      } catch (e) {
-        // The consent check failed, not the ads themselves. Before, this
-        // blocked every ad with "CODE Publisher misconfiguration". Fall back
-        // to non-personalized ads instead of none.
-        log('consent check failed, using non-personalized ads', e?.message ?? e);
-        state.npa = true;
-        state.canRequest = true;
-      }
-      onConsent({ failed: !info });
-      if (info) {
-        state.canRequest = info.canRequestAds ?? info.status !== AdmobConsentStatus.REQUIRED;
-        state.privacyRequired = info.privacyOptionsRequirementStatus === 'REQUIRED';
-        if (!state.canRequest) {
-          state.startError = 'consent';
-          log('consent does not allow ad requests', info.status);
-        }
-      }
+      await checkConsent();
     } catch (e) {
       state.canRequest = false;
       state.startError = adErrorCode(e);
@@ -206,6 +212,15 @@ export function createAds({
         return;
       }
       await ensureStarted();
+    },
+
+    // Repeats a consent check that failed, e.g. because the phone was offline
+    // at launch. Otherwise statistics and map ratings would stay off until the
+    // app is restarted. It may open the consent form, so call it from a menu.
+    async recheckConsent() {
+      if (provider !== 'admob' || !state.npa || state.initializing) return;
+      state.initializing = checkConsent().finally(() => (state.initializing = null));
+      await state.initializing;
     },
 
     async showPrivacyOptions() {
