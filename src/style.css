@@ -1407,3 +1407,15 @@ tr.total td {
   line-height: 1.15;
   text-align: center;
 }
+#screen-stats .btn.yes {
+  --btn-face: #3fae55;
+  --btn-bevel: #2a7d3b;
+  --btn-shine: #8be39a;
+  --btn-label: #fff;
+}
+#screen-stats .btn.no {
+  --btn-face: #d9483e;
+  --btn-bevel: #9c2f28;
+  --btn-shine: #f39a92;
+  --btn-label: #fff;
+}
