@@ -167,4 +167,4 @@ Every course has 12 holes. Holes added after release live in `src/holes-extra.js
 
 `scripts/build-site.sh` assembles the site in `_site/`: the landing page from `site/` at the root, the game build at `play/`, and the privacy and terms pages (if present) at the root. To preview it locally: `npm run build && scripts/build-site.sh && npx serve _site`.
 
-One-time setup: in the repo go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**. The game page will then be at `https://<owner>.github.io/pixel-golf/` and the game itself at `https://<owner>.github.io/pixel-golf/play/`.
+One-time setup: in the repo go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**. The game page will then be at `https://<owner>.github.io/pixel-golf/` and the game itself at `https://<owner>.github.io/pixel-golf/play/`. The landing page does not link to the browser version.
