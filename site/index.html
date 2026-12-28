@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>The AoB's Pixel Golf: pixel-art mini golf for your phone</title>
-  <meta name="description" content="Pixel Golf is a cel-shaded, pixel-art mini golf game. 120 holes across 10 themed courses, a new Daily Hole every day, and a Pro Shop full of balls, trails and flags. Coming soon to Android.">
+  <meta name="description" content="Pixel Golf is a cel-shaded, pixel-art mini golf game. 120 holes across 10 themed courses, a new Daily Hole every day, and a Pro Shop full of balls, trails and flags. Free on Google Play for Android.">
   <meta name="theme-color" content="#2b6a4f">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -75,8 +75,30 @@
     .logo img { width: 456px; max-width: 100%; height: auto; image-rendering: pixelated; }
     .tagline { font-size: 20px; margin: 20px 0 28px; max-width: 34ch; color: var(--paper); }
     .ctas { display: flex; flex-wrap: wrap; gap: 20px 24px; align-items: center; }
-    .soon { font-family: var(--mono); font-size: 16px; color: var(--muted); }
-    .soon b { color: var(--accent); }
+    .btn {
+      display: inline-block;
+      text-decoration: none;
+      font-family: var(--mono);
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: .06em;
+      padding: 18px 26px;
+      color: var(--ink);
+      background: var(--pink);
+      box-shadow:
+        0 calc(-1 * var(--px)) 0 0 var(--ink),
+        0 var(--px) 0 0 var(--ink),
+        calc(-1 * var(--px)) 0 0 0 var(--ink),
+        var(--px) 0 0 0 var(--ink),
+        inset 0 calc(-2 * var(--px)) 0 0 rgba(0,0,0,.18),
+        0 calc(3 * var(--px)) 0 0 rgba(0,0,0,.3);
+      transition: transform .08s;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn:active { transform: translateY(2px); }
+    .btn:focus-visible { outline: 3px dashed var(--accent); outline-offset: 8px; }
+    .note { font-family: var(--mono); font-size: 16px; color: var(--muted); }
+    .note b { color: var(--accent); }
 
     .phone {
       justify-self: center;
@@ -149,6 +171,7 @@
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
+      .btn { transition: none; }
     }
   </style>
 </head>
@@ -162,7 +185,8 @@
         <h1 class="logo"><img src="logo.png" width="114" height="80" alt="The AoB's Pixel Golf"></h1>
         <p class="tagline">Cel-shaded, pixel-art mini golf that fits in your thumb. Drag back, let go, and sink it.</p>
         <div class="ctas">
-          <span class="soon"><b>Android app</b> coming soon.</span>
+          <a class="btn" href="https://play.google.com/store/apps/details?id=com.onurbaykal.pixelgolf">▶ Get it on Google Play</a>
+          <span class="note">Free for <b>Android</b>.</span>
         </div>
       </div>
       <div class="phone">
@@ -231,6 +255,7 @@
     <div class="wrap">
       <span>© 2026 Pixel Golf</span>
       <nav aria-label="Links">
+        <a href="https://play.google.com/store/apps/details?id=com.onurbaykal.pixelgolf">Google Play</a>
         <a href="privacy.html">Privacy</a>
         <a href="terms.html">Terms</a>
         <a href="https://github.com/theaob/pixel-golf">Source on GitHub</a>
