@@ -61,6 +61,25 @@ async function aimAt(page, [c, h, wpp, power, off]) {
   await page.waitForTimeout(2500);
 }
 
+// The title screen plays a random hole behind the menu. Pin it to a bright
+// Meadow Greens hole so every run gives the same picture, and hide the version
+// number, which would date the shot, and stop the NEW badges blinking.
+async function pinTitle(page, ci = 0, hi = 4) {
+  await page.addStyleTag({ content: '#app-version{display:none}.badge{animation:none!important}' });
+  await page.evaluate(([ci, hi]) => {
+    const g = window.__pixelGolf;
+    const random = Math.random;
+    const picks = [(ci + 0.5) / g.COURSES.length, (hi + 0.5) / g.COURSES[ci].holes.length];
+    Math.random = () => (picks.length ? picks.shift() : random());
+    g.game.state = 'reset'; // otherwise showTitle keeps the hole already playing
+    g.showTitle();
+    Math.random = random;
+    const { ci: c, hi: h } = g.game.lastDemo;
+    if (c !== ci || h !== hi) throw new Error(`Title shows hole ${c}:${h}, wanted ${ci}:${hi}`);
+  }, [ci, hi]);
+  await page.waitForTimeout(2500);
+}
+
 // [course index, hole index, zoom, power, aim offset in radians]
 const HOLES = {
   front: [0, 4, 0.04, 0.6, 0],
@@ -73,7 +92,7 @@ const SHOTS = [
   ['01-putt', 'play-front', '#2b6a4f', '<b>120 HOLES</b> OF<br>PIXEL MINI GOLF'],
   ['02-courses', 'courses', '#e0a030', '<b>10</b> THEMED<br>COURSES'],
   ['03-bank', 'play-candy', '#e86a9e', 'BANK SHOTS OFF<br><b>BOUNCY WALLS</b>'],
-  ['04-daily', 'title', '#2b6a4f', 'A NEW <b>DAILY HOLE</b><br>EVERY DAY'],
+  ['04-daily', 'title', '#2b6a4f', '<b>DAILY HOLE</b><br>AND <b>WEEKLY CUP</b>'],
   ['05-lava', 'play-volcano', '#7a2a1a', "DON'T ROLL<br>INTO THE <b>LAVA</b>"],
   ['06-stars', 'holes', '#3a7bd5', 'EARN <b>3 STARS</b><br>ON EVERY HOLE'],
   ['07-space', 'play-space', '#2a1f5c', 'SPINNERS, PORTALS<br><b>AND MORE</b>'],
@@ -90,8 +109,16 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
   await page.goto(URL_);
   await page.waitForTimeout(5500);
   const shot = (n) => page.screenshot({ path: path.join(outDir, `${n}.png`) });
+  await pinTitle(page);
   await shot('title');
   await page.click('#btn-courses'); await page.waitForTimeout(800);
+  // Start the list at the courses, past the experimental Random Map card.
+  await page.evaluate(() => {
+    const list = document.getElementById('course-list');
+    const body = list.closest('.panel-body');
+    body.scrollTop += list.getBoundingClientRect().top - body.getBoundingClientRect().top - 12;
+  });
+  await page.waitForTimeout(300);
   await shot('courses');
   await page.getByText(/candy land/i).first().click(); await page.waitForTimeout(1000);
   await shot('holes');
@@ -118,6 +145,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
     await page.screenshot({ path: png });
     execFileSync('python3', ['-I', '-c', 'import sys; from PIL import Image; Image.open(sys.argv[1]).convert("RGB").save(sys.argv[2], "WEBP", quality=82, method=6)', png, path.join(siteShots, `${n}.webp`)]);
   };
+  await pinTitle(page);
   await webp('title');
   const SITE_HOLES = { candy: [2, 1, 0.045, 0.8, -0.6], frost: [3, 1, 0.045, 0.6, 0], desert: [4, 1, 0.045, 0.6, 0], volcano: [6, 1, 0.045, 0.8, 0.6], neon: [8, 1, 0.05, 0.6, 0] };
   for (const [name, spec] of Object.entries(SITE_HOLES)) {
